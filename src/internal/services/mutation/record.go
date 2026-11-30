@@ -11,6 +11,7 @@ import (
 	"github.com/sangehq/authama/src/internal/brand"
 	"github.com/sangehq/authama/src/internal/services/history"
 	"github.com/sangehq/authama/src/internal/services/snapshots"
+	"github.com/sangehq/authama/src/internal/util/applog"
 	"github.com/sangehq/authama/src/internal/util/envnames"
 	"github.com/sangehq/authama/src/internal/util/log"
 	"github.com/sangehq/authama/src/internal/util/paths"
@@ -251,6 +252,9 @@ func recordSnapshot(p paths.Paths, snap string, retain int, snapErr error) (owne
 // sinkEvent files an audit event under the operation that raised it. An
 // event outside any scope, or from another config home, is left to audit.log.
 func sinkEvent(e log.Event) {
+	if e.Err != nil {
+		auditWriteFailed(e)
+	}
 	if off() {
 		return
 	}
@@ -334,6 +338,24 @@ func hashFile(path string) string {
 // warn says once per process that history is not being recorded. The command
 // itself carries on: audit.log still has the events, and `authama history`
 // reports the shortfall.
+// auditWarned is set once the user has been told audit.log cannot be
+// written, so a run of failures says so once.
+var auditWarned bool
+
+// auditWriteFailed reports an audit record that did not reach audit.log: once
+// on stderr, and every time in authama.log (review F6). Until then a full disk
+// or a wrong permission dropped token.write and setup.export records silently.
+func auditWriteFailed(e log.Event) {
+	applog.Warn("audit log write failed", "path", e.AuditLog, "event", e.Name, "error", e.Err.Error())
+	recMu.Lock()
+	first := !auditWarned
+	auditWarned = true
+	recMu.Unlock()
+	if first {
+		_, _ = fmt.Fprintf(os.Stderr, brand.Command+": WARNING: could not write the audit log %s (%v); this operation is not in it\n", e.AuditLog, e.Err)
+	}
+}
+
 func warn(err error) {
 	if warned {
 		return

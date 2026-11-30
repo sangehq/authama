@@ -37,6 +37,10 @@ type Event struct {
 	Name     string
 	Fields   []Field
 	JSON     string // the whole line, without its newline
+	// Err is why the line did not reach AuditLog, nil when it did. Audit
+	// never fails its caller; the sink is where a failure is reported
+	// (review F6).
+	Err error
 }
 
 var (
@@ -59,8 +63,9 @@ func SetSink(fn func(Event)) func(Event) {
 	return prev
 }
 
-// Audit appends one JSON line to auditLog (best-effort: I/O errors are
-// swallowed). The parent dir is created 0700 and a freshly created log is 0600.
+// Audit appends one JSON line to auditLog. It never fails its caller: an I/O
+// error is passed to the sink in Event.Err, which reports it. The parent dir
+// is created 0700 and a freshly created log is 0600.
 func Audit(auditLog, event string, fields ...Field) {
 	ts := time.Now().UTC().Format("2006-01-02T15:04:05Z")
 	var b strings.Builder
@@ -73,10 +78,14 @@ func Audit(auditLog, event string, fields ...Field) {
 		writeKV(&b, f.Key, f.Value)
 	}
 	b.WriteString("}\n")
-	defer notify(Event{AuditLog: auditLog, TS: ts, Name: event, Fields: fields, JSON: strings.TrimSuffix(b.String(), "\n")})
+	var writeErr error
+	defer func() {
+		notify(Event{AuditLog: auditLog, TS: ts, Name: event, Fields: fields, JSON: strings.TrimSuffix(b.String(), "\n"), Err: writeErr})
+	}()
 
 	dir := filepath.Dir(auditLog)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
+		writeErr = err
 		return
 	}
 	_ = os.Chmod(dir, 0o700)
@@ -85,10 +94,15 @@ func Audit(auditLog, event string, fields ...Field) {
 	isNew := os.IsNotExist(statErr)
 	f, err := os.OpenFile(auditLog, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
+		writeErr = err
 		return
 	}
-	defer func() { _ = f.Close() }()
-	_, _ = f.WriteString(b.String())
+	if _, err := f.WriteString(b.String()); err != nil {
+		writeErr = err
+	}
+	if err := f.Close(); err != nil && writeErr == nil {
+		writeErr = err
+	}
 	if isNew {
 		_ = os.Chmod(auditLog, 0o600)
 	}

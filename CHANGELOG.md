@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A record that cannot reach `audit.log` is reported.** A full disk, a wrong permission or a
+  file where the log's folder should be dropped records such as `token.write` with no word. The
+  failure is now logged to `authama.log` each time and printed on stderr once per run.
 - **Importing keys checks every profile directory for a link, and refuses one outside `~/.ssh`.**
   The guard skipped any path whose relative form began with `..`, so a directory named like `..x`
   that is a link was written through, and a destination outside `~/.ssh` was never checked.
