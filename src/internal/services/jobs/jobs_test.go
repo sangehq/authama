@@ -148,3 +148,22 @@ func TestCancelStopsBetweenSteps(t *testing.T) {
 	r.Cancel(j.id)
 	until(t, j, Cancelled)
 }
+
+// A job keeps only its last MaxLines lines, so a looping job cannot grow the
+// server's memory without bound (review F13), and says how many it let go.
+func TestAJobKeepsOnlyItsLastLines(t *testing.T) {
+	old := MaxLines
+	MaxLines = 3
+	t.Cleanup(func() { MaxLines = old })
+	j := &Job{changed: make(chan struct{})}
+	for i := 1; i <= 5; i++ {
+		_, _ = fmt.Fprintf(j, "line %d\n", i)
+	}
+	v, _ := j.View()
+	if got := strings.Join(v.Lines, ","); got != "line 3,line 4,line 5" {
+		t.Errorf("Lines = %q, want the last three", got)
+	}
+	if v.Dropped != 2 {
+		t.Errorf("Dropped = %d, want 2", v.Dropped)
+	}
+}

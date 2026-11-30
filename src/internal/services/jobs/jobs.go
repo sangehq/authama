@@ -98,9 +98,12 @@ type View struct {
 	ID, Command, State, Err, OpID string
 	// Title names the job for people ("Rotate 10 keys"); "" for a job that
 	// was given none, whose page then shows its command.
-	Title    string
-	Args     []string
-	Lines    []string
+	Title string
+	Args  []string
+	Lines []string
+	// Dropped is how many earlier lines were let go to keep the job within
+	// MaxLines; Lines[0] is the line numbered Dropped from the start.
+	Dropped  int
 	Question *Question
 	Started  time.Time
 	// Progress is nil for a job that does not count its steps.
@@ -123,6 +126,7 @@ type Job struct {
 	summary  any
 	sumVer   int
 	lines    []string
+	dropped  int // lines let go from the front, past MaxLines
 	partial  string
 	state    string
 	err      string
@@ -213,9 +217,20 @@ func (j *Job) Write(b []byte) (int, error) {
 	parts := strings.Split(text, "\n")
 	j.partial = parts[len(parts)-1]
 	j.lines = append(j.lines, parts[:len(parts)-1]...)
+	if over := len(j.lines) - MaxLines; over > 0 {
+		// Keep the last MaxLines in a fresh slice, so the old backing
+		// array (and what it held) can be freed.
+		j.lines = append([]string(nil), j.lines[over:]...)
+		j.dropped += over
+	}
 	j.notify()
 	return len(b), nil
 }
+
+// MaxLines is how many lines of output a job keeps; older ones are let go,
+// so a looping job or a very large bulk run cannot grow the server's memory
+// without bound (review F13). Dropped in View counts them.
+var MaxLines = 5000
 
 // Ask pauses the job until the person answers, and reports their answer. A
 // cancel answers no.
@@ -262,7 +277,7 @@ func (j *Job) View() (View, <-chan struct{}) {
 		lines = append(lines, j.partial)
 	}
 	v := View{ID: j.id, Command: j.command, Title: j.title, Args: j.args, State: j.state, Err: j.err, OpID: j.opID,
-		Lines: lines, Started: j.started, Summary: j.summary, SummaryVersion: j.sumVer}
+		Lines: lines, Dropped: j.dropped, Started: j.started, Summary: j.summary, SummaryVersion: j.sumVer}
 	if j.question != nil {
 		q := *j.question
 		v.Question = &q

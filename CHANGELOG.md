@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A job keeps only its last 5,000 lines of output.** A looping job or a very large bulk run grew
+  the web server's memory without bound. Older lines are let go, the job's page says how many, and
+  its live stream skips them rather than sending lines out of order.
 - **A record that cannot reach `audit.log` is reported.** A full disk, a wrong permission or a
   file where the log's folder should be dropped records such as `token.write` with no word. The
   failure is now logged to `authama.log` each time and printed on stderr once per run.

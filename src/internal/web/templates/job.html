@@ -53,7 +53,7 @@
   </div>
 </div>{{end}}{{end}}
 <details class="card mb-3 job-full-log"{{if and (not .Summary.Keys) (ne .State "running") (ne .State "waiting")}} open{{end}}><summary class="card-header"><h2 class="card-title">Full log</h2><span class="card-actions small text-secondary">every line the job printed</span></summary>
-  <div class="card-body p-0"><div class="console" id="job-log" tabindex="0" role="log" aria-live="polite" aria-label="Job output" data-job-stream data-job-stream-events="{{basePath}}/jobs/{{.ID}}/events" data-job-stream-state="#job-state">{{range consoleLines .Lines}}{{template "console_line" .}}{{else}}<div class="console-empty" data-console-empty>Waiting for the first line…</div>{{end}}</div></div>
+  <div class="card-body p-0"><div class="console" id="job-log" tabindex="0" role="log" aria-live="polite" aria-label="Job output" data-job-stream data-job-stream-events="{{basePath}}/jobs/{{.ID}}/events" data-job-stream-state="#job-state">{{if .Dropped}}<div class="console-line text-secondary" data-console-dropped>{{.Dropped}} earlier lines are not kept.</div>{{end}}{{range consoleLines .Lines}}{{template "console_line" .}}{{else}}<div class="console-empty" data-console-empty>Waiting for the first line…</div>{{end}}</div></div>
 </details>
 {{if or (eq .State "running") (eq .State "waiting")}}
 {{if .Mine}}<form method="post" action="{{basePath}}/jobs/{{.ID}}/cancel" class="d-flex flex-wrap align-items-center gap-2"><input type="hidden" name="csrf" value="{{$.CSRF}}">
