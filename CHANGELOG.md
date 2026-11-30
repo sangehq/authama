@@ -36,6 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A `NAME=   # note` line in a `.env` file is an empty value everywhere.** The checklist and
+  `token apply --source` read token files with a second parser that kept the trailing comment, so
+  the checklist called an unset token set and `--source` could pass `# note` on as the secret.
+  Both now use the parser that loads `<config home>/.env`.
 - **Revoking an API token ends the event streams it holds open.** The token was checked only
   when `/api/v1/events/stream` opened, so a revoked or expired token kept receiving every event
   for as long as the client stayed connected. Each tick now checks it again, and the stream ends

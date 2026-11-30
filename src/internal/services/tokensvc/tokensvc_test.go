@@ -365,7 +365,7 @@ func TestInventoryReadsLegacyAndSplitNPMAuth(t *testing.T) {
 
 func TestInventoryReadsADockerIdentityToken(t *testing.T) {
 	e, _ := sandbox(t)
-	put(t, e.TargetPath(tokens.Docker, ""), `{"auths": {"reg.example": {"identitytoken": "xyz"}}}`)
+	put(t, e.TargetPath(tokens.Docker, ""), `{"auths": {"reg.example": {"identitytoken": "`+testcred.Secret("identity")+`"}}}`)
 	it := e.Inventory("", false)[0]
 	if it.Host != "reg.example" || !it.SecretPresent {
 		t.Fatalf("%+v", it)
@@ -728,5 +728,19 @@ func TestWriteSecretWritesThroughALink(t *testing.T) {
 	}
 	if _, err := (Env{}).writeSecret(dangling, "machine x"); err == nil {
 		t.Error("a write through a dangling link succeeded")
+	}
+}
+
+// --source reads a file the way <config home>/.env is read (review F2): a
+// "NAME=   # note" line is an empty value, never the secret "# note".
+func TestSourceTakesATrailingCommentAsNoValue(t *testing.T) {
+	e, dir := sandbox(t)
+	f := filepath.Join(dir, ".env")
+	_ = os.WriteFile(f, []byte("GH_TOKEN=        # paste the token here\n"), 0o600)
+	if err := e.LoadEnvFile(f); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.Lookup("GH_TOKEN"); v != "" {
+		t.Errorf("GH_TOKEN = %q, want empty", v)
 	}
 }
