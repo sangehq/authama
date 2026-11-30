@@ -103,12 +103,18 @@ func (a apiServer) signIn(next http.Handler) http.Handler {
 			apiError(w, http.StatusUnauthorized, "invalid_token", "That API token is not valid: it was revoked, has expired, or never existed.")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), apiTokenKey{}, tok.Name)))
+		ctx := context.WithValue(r.Context(), apiTokenKey{}, tok.Name)
+		ctx = context.WithValue(ctx, apiSecretKey{}, strings.TrimSpace(secret))
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
 // apiTokenKey carries the name of the token a request was let in with.
 type apiTokenKey struct{}
+
+// apiSecretKey carries the token itself, so a long-lived request (the event
+// stream) can check it is still valid after it was let in.
+type apiSecretKey struct{}
 
 // apiStreamLimit is how many event streams one token may hold open at once
 // (audit P-05). Each stream polls the feed every StreamEvery for as long as it
@@ -311,6 +317,7 @@ func (a apiServer) stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, _ := r.Context().Value(apiTokenKey{}).(string)
+	secret, _ := r.Context().Value(apiSecretKey{}).(string)
 	if !a.s.streams.acquire(name) {
 		apiError(w, http.StatusTooManyRequests, "too_many_streams",
 			fmt.Sprintf("This token already holds %d event streams open; close one, or resume with Last-Event-ID on the one you have.", apiStreamLimit))
@@ -343,6 +350,14 @@ func (a apiServer) stream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-tick.C:
+		}
+		// The token was checked once, when the stream opened. Check it again
+		// each tick, so revoking a leaked token, or its expiry, also ends the
+		// streams it already holds open.
+		if _, ok := apitokens.Check(a.s.opts.Engine.Home(), secret, apitokens.ScopeRead, a.s.now()); !ok {
+			_, _ = fmt.Fprint(w, "event: token_invalid\ndata: {\"error\":\"invalid_token\"}\n\n")
+			flusher.Flush()
+			return
 		}
 	}
 }

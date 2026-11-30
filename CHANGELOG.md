@@ -36,6 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Revoking an API token ends the event streams it holds open.** The token was checked only
+  when `/api/v1/events/stream` opened, so a revoked or expired token kept receiving every event
+  for as long as the client stayed connected. Each tick now checks it again, and the stream ends
+  with a `token_invalid` event.
 - **The fallback notifier no longer reaches the screen under tests or in CI, and never uses
   `terminal-notifier`.** It runs only when go-notifykit cannot be set up, and it ignored
   `AUTHAMA_NOTIFICATIONS=off`, `AUTHAMA_NOTIFY_DESKTOP`, `NOTIFYKIT_DESKTOP`, `go test` and `CI`.
