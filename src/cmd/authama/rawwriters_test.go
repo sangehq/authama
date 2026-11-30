@@ -20,7 +20,6 @@ var rawWriterExempt = map[string]struct {
 	why string
 }{
 	"internal/tabler/tabler.go":                   {1, "vendors Tabler assets into the source tree (a build tool, not a home file)"},
-	"internal/cli/serve.go":                       {1, "--token-file: a file the caller names, written once at start, 0600"},
 	"internal/cli/man.go":                         {1, "writes generated man pages into a directory the caller names"},
 	"internal/util/scheduler/scheduler_linux.go":  {2, "systemd user units, regenerated whole on every install"},
 	"internal/util/scheduler/scheduler_darwin.go": {1, "a launchd plist, regenerated whole on every install"},
@@ -29,7 +28,6 @@ var rawWriterExempt = map[string]struct {
 	"internal/services/importer/backup.go":        {1, "a timestamped backup copy"},
 	"internal/services/initsvc/initsvc.go":        {1, "a timestamped backup copy taken before init --force"},
 	"internal/services/snapshots/snapshots.go":    {1, "copies a chosen snapshot to a safe name before restoring it"},
-	"internal/services/tokensvc/aliases.go":       {1, "a backup copy beside a token file, before it is changed"},
 	"internal/services/bundler/bundler.go":        {3, "a new bundle's .sha256 and .contents sidecars, and the temp file of an os.Root atomic write"},
 	"internal/services/rotator/summary.go":        {1, "the list of failed keys, a state-home record rewritten whole"},
 	"internal/services/vmsync/probe.go":           {1, "a known_hosts in a temporary directory, for one probe"},
