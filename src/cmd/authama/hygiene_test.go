@@ -50,8 +50,14 @@ var vendoredUpstream = map[string]int{
 // scope by construction rather than by an exclusion list that drifts.
 func trackedFiles(t *testing.T) (root string, files []string) {
 	t.Helper()
+	// Outside CI a missing git or an exported tree skips; in CI it fails, so
+	// the guards below cannot pass there by not running (review F14).
+	skip := t.Skipf
+	if os.Getenv("CI") != "" {
+		skip = t.Fatalf
+	}
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("no git")
+		skip("no git")
 	}
 	moduleRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -63,7 +69,7 @@ func trackedFiles(t *testing.T) (root string, files []string) {
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {
-		t.Skipf("not a git checkout: %v", err)
+		skip("not a git checkout: %v", err)
 	}
 	for _, name := range strings.Split(strings.TrimRight(string(out), "\x00"), "\x00") {
 		if name != "" {
@@ -260,6 +266,69 @@ var credentialLiteral = regexp.MustCompile(
 // vector, a fingerprinted key). It goes on the line above, so the literal's
 // own line never shows up in a diff because of the marker.
 const credentialExempt = "@credential-literal-exempt:"
+
+// fixtureCredential is credentialLiteral plus a quoted JSON or Python key, the
+// shape a fixture file holds a value in: a quoted key, a colon, a quoted value.
+var fixtureCredential = regexp.MustCompile(`["'](?:password|passphrase|secret|token)["']\s*:\s*["'][^"']+["']`)
+
+// fixtureCeilings are the testdata files allowed to hold credential-shaped
+// values, each with the count measured on 2026-11-30 as a ceiling: more fails,
+// and none at all fails as a stale entry. They are inputs and outputs shared
+// with the Python auth-token-manager the token writers were ported from, so
+// their bytes are fixed by that tool (gen_golden.py regenerates them), and the
+// values are one- or two-letter placeholders ("p", "t1", "ghp_x"). JSON holds
+// no comment for an exempt marker, hence a list.
+var fixtureCeilings = map[string]int{
+	"src/internal/core/tokens/testdata/gen_golden.py":    15,
+	"src/internal/core/tokens/testdata/golden.json":      27,
+	"src/internal/core/tokens/testdata/golden_sets.json": 15,
+}
+
+// minFixtureFiles is the floor for tracked files under a testdata directory
+// (55 on 2026-11-30), so a path change that matches none fails.
+const minFixtureFiles = 40
+
+// Fixture files are read too (review F14): a value in a golden file is
+// reported by a secret scanner exactly as one in a test is.
+func TestFixturesHoldNoCredentials(t *testing.T) {
+	root, files := trackedFiles(t)
+	inspected := 0
+	seen := map[string]bool{}
+	for _, f := range files {
+		if !strings.HasPrefix(f, "src/") || !strings.Contains(f, "/testdata/") {
+			continue
+		}
+		inspected++
+		body, err := os.ReadFile(filepath.Join(root, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, line := range strings.Split(string(body), "\n") {
+			if credentialLiteral.MatchString(line) || fixtureCredential.MatchString(line) {
+				n++
+			}
+		}
+		ceiling, listed := fixtureCeilings[f]
+		seen[f] = listed
+		switch {
+		case !listed && n > 0:
+			t.Errorf("%s: %d credential-shaped value(s) in a fixture; use a placeholder, or list the file with its reason", f, n)
+		case listed && n > ceiling:
+			t.Errorf("%s: %d credential-shaped values, above its measured ceiling of %d", f, n, ceiling)
+		case listed && n == 0:
+			t.Errorf("%s: no credential-shaped values left; drop it from fixtureCeilings", f)
+		}
+	}
+	for f := range fixtureCeilings {
+		if !seen[f] {
+			t.Errorf("%s is in fixtureCeilings but not tracked; drop the stale entry", f)
+		}
+	}
+	if inspected < minFixtureFiles {
+		t.Fatalf("inspected %d fixture files, want at least %d: the file list is not matching", inspected, minFixtureFiles)
+	}
+}
 
 // Tests get credentials from internal/util/testcred at run time. A literal is a
 // scanner incident somebody closes by hand, however obviously fake it is.
