@@ -218,6 +218,7 @@ func TestAnUnwritableLogDoesNotFailTheCaller(t *testing.T) {
 	Audit(filepath.Join(blocked, "log", "audit.log"), "reconcile",
 		Field{Key: "profile", Value: "work"})
 }
+
 // A record that cannot be written (a full disk, a wrong permission, a file
 // where the log's directory should be) is no longer dropped in silence: the
 // sink is told why, and is where it gets reported (review F6). A record that
