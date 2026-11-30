@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`serve --token-file` writes the sign-in address privately, and never through a link.** It
+  wrote into an existing file before setting it to 0600, and followed a symlink at the path; it
+  now writes a 0600 temp file and renames it into place.
 - **A flood of bad API tokens no longer locks out valid ones.** Once 300 bad tokens a minute
   arrived from all addresses together, every request was refused before its token was read, so
   one client could keep every legitimate one out. The ceiling now refuses bad tokens only; the
