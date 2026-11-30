@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/sangehq/authama/src/internal/core/tokens"
+	"github.com/sangehq/authama/src/internal/util/envnames"
 	"github.com/sangehq/authama/src/internal/util/testcred"
 )
 
@@ -53,16 +54,16 @@ func TestTokenSetVendorNeedsNoServer(t *testing.T) {
 
 func TestTheVendorSettingsTurnEachPartOff(t *testing.T) {
 	b := tokenSandbox(t)
-	b.env["AUTHAMA_TOKENS_COMPOSER_REPOSITORY"] = "off"
+	b.env[envnames.TokensComposerRepository] = "off"
 	out := b.ok(t, testcred.Secret("nova")+"\n", "set", "--service", "laravel-nova", "--username", "dev@example.com")
 	if strings.Contains(out, "repositories") {
 		t.Errorf("tokens.composer_repository off still printed the hint:\n%s", out)
 	}
-	b.env["AUTHAMA_TOKENS_VENDOR_PRESETS"] = "false"
+	b.env[envnames.TokensVendorPresets] = "false"
 	if out, err := b.run(t, testcred.Secret("nova")+"\n", "set", "--service", "laravel-nova", "--username", "dev@example.com"); err == nil {
 		t.Errorf("tokens.vendor_presets off still filled the server:\n%s", out)
 	}
-	b.env["AUTHAMA_TOKENS_PASTE"] = "off"
+	b.env[envnames.TokensPaste] = "off"
 	if out, err := b.run(t, authJSON("satis.dedoc.co", "u", testcred.Secret("off")), "paste"); err == nil || !strings.Contains(err.Error(), "tokens.paste") {
 		t.Errorf("tokens.paste off did not refuse: %v\n%s", err, out)
 	}
