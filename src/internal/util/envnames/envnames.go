@@ -38,7 +38,13 @@ const (
 	TokensConfig     = "AUTHAMA_TOKENS_CONFIG"
 	TokensCatalog    = "AUTHAMA_TOKENS_CATALOG"
 	DockerCredsStore = "AUTHAMA_DOCKER_CREDS_STORE"
-	Notifications    = "AUTHAMA_NOTIFICATIONS"
+	// TokensVendorPresets, TokensComposerRepository and TokensPaste switch the
+	// vendor license-key helpers of `token set`, the composer.json
+	// repositories hint after it, and `token paste`.
+	TokensVendorPresets      = "AUTHAMA_TOKENS_VENDOR_PRESETS"
+	TokensComposerRepository = "AUTHAMA_TOKENS_COMPOSER_REPOSITORY"
+	TokensPaste              = "AUTHAMA_TOKENS_PASTE"
+	Notifications            = "AUTHAMA_NOTIFICATIONS"
 	// AskpassMode and AskpassSecret are set by authama for the copy of itself
 	// it runs as ssh-keygen's askpass helper (util/askpass), never by a user.
 	AskpassMode   = "AUTHAMA_ASKPASS_MODE"
@@ -104,7 +110,7 @@ func Names() []string {
 		API, AgeIdentityFile, AgeRecipient, AskpassMode, AskpassSecret, AutoPin, ConfigDir, DeployRoute,
 		DevRoot, DockerCredsStore, EventsSource, ExportSaveTo, GitMode, HelloCheck, History, HistoryPermanent, KeysAgePills, KeysNewEvents, KeysNewUntil, KeysNewWindowDays,
 		LogLevel, LogMaxSizeMB, LogRetentionDays, MCP, NoDotenv, Notifications,
-		OldKeyMaxAgeDays, OwnerStore, ServeHandoff, SnapshotRetain, StateDir, Timezone, TokensCatalog, TokensConfig,
+		OldKeyMaxAgeDays, OwnerStore, ServeHandoff, SnapshotRetain, StateDir, Timezone, TokensCatalog, TokensComposerRepository, TokensConfig, TokensPaste, TokensVendorPresets,
 		VMHypervisors, VMMultiplex, VMPruneGone, VMRepin, WebAddr, WebAutoRestart, WebBasePath, WebMenuExport, WebPort, WebRememberDays, Webhooks, WebhooksAllowPrivate,
 		WebhooksIncludeDetails,
 	}

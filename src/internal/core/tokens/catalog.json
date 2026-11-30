@@ -78,8 +78,17 @@
       "magento":           "http-basic",
       "laravel-nova":      "http-basic",
       "laravel-spark":     "http-basic",
+      "scramble-pro":      "http-basic",
       "generic-token":     "bearer",
       "generic-headers":   "custom-headers"
+    },
+    "_vendors_help": "Commercial package vendors whose Composer repository takes an account name and a license key over http-basic. A vendor names the host, so `token set --service <vendor>` needs no --server, and its prompts say what the vendor calls each value; repository is the composer.json repositories url the vendor documents.",
+    "vendors": {
+      "scramble-pro":  { "label": "Scramble PRO",        "host": "satis.dedoc.co",     "repository": "https://satis.dedoc.co",    "username": "account email", "password": "license key" },
+      "laravel-nova":  { "label": "Laravel Nova",        "host": "nova.laravel.com",   "repository": "https://nova.laravel.com",  "username": "account email", "password": "license key" },
+      "laravel-spark": { "label": "Laravel Spark",       "host": "spark.laravel.com",  "repository": "https://spark.laravel.com", "username": "account email", "password": "API token" },
+      "magento":       { "label": "Magento Marketplace", "host": "repo.magento.com",   "repository": "https://repo.magento.com/", "username": "public key",    "password": "private key" },
+      "unlock-sh":     { "label": "unlock.sh",           "host": "composer.unlock.sh", "repository": "https://composer.unlock.sh", "username": "user name",   "password": "token" }
     },
     "enterprise_hosts": {
       "github":            { "cloud": "github.com",    "domains": "github-domains" },

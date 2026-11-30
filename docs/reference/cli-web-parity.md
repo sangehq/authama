@@ -197,10 +197,12 @@ In the flag column, a plain flag is covered by the page, `(CLI)` is CLI-only by 
 | `token apply` | web | /tokens: Apply (scope bar for --project/--config) | `--config`, `--creds-store-mode`, `--dry-run`, `--exports` (CLI), `--no-env-hint` (CLI), `--project`, `--source`, `--target` | --creds-store-mode: the config's _settings.docker_creds_store, which the web apply reads. |
 | `token audit` | web | /tokens, overview (scope bar) | `--config`, `--project`, `--target` | --target: the page lists every tool. |
 | `token copy` | CLI-only by design | - | `--project` (CLI) | Clipboard, never printed. |
+| `token composer-repo` | CLI-only by design | - | `--dry-run` (CLI), `--name` (CLI), `--project` (CLI), `--service` (CLI), `--url` (CLI) | Runs composer config in a project directory. |
 | `token delete` | web | /tokens: Delete (scope bar) | `--project`, `--yes` |  |
 | `token examples` | web | /tokens: examples | `--json`, `--project` (CLI), `--target` | Placeholders are not credentials: writing them into a project stays in the terminal. |
 | `token import` | web | /tokens: Import | `--dry-run` |  |
 | `token init` | web | /tokens: Init | `--target` |  |
+| `token paste` | CLI-only by design | - | `--dry-run` (CLI), `--file` (CLI), `--project` (CLI), `--service` (CLI) | Reads a pasted secret from standard input. |
 | `token list` | web | /tokens (scope bar) | `--csv`, `--json`, `--project`, `--reveal` (CLI), `--target`, `--yes` | Secrets never render. |
 | `token providers` | partial | /tokens: Set form service list | - | No list of git hosts/registries. |
 | `token set` | web | /tokens: Add (secret stashed, never echoed; scope bar) | `--creds-store-mode`, `--project`, `--scope`, `--server`, `--service`, `--target`, `--username` |  |

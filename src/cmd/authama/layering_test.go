@@ -299,6 +299,9 @@ func TestTheToolRunsOnlyTheBinariesItDeclares(t *testing.T) {
 		"git",
 		// docker: `authama ssh vm docker-context` creates or updates an ssh:// context.
 		"docker",
+		// composer: `authama token composer-repo` adds a vendor's repository with
+		// `composer config`, so Composer edits its own composer.json.
+		"composer",
 		// sange: when a git-signing key moves, structure apply delegates
 		// the user.signingkey update (`sange profile signing retarget`).
 		"sange",

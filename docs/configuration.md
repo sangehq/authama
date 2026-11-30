@@ -725,6 +725,9 @@ every setting stays at its default until you add it.
 | `git.mode` | `AUTHAMA_GIT_MODE` | the manifest's `defaults.git.mode`, else `profile` |
 | `export.save_to` | `AUTHAMA_EXPORT_SAVE_TO` | `user` (where a saved export selection goes: `user` or `manifest`; see [tools/export.md](tools/export.md#saved-selections)) |
 | `tokens.docker_creds_store` | `AUTHAMA_DOCKER_CREDS_STORE` | ask at a terminal, else refuse |
+| `tokens.vendor_presets` | `AUTHAMA_TOKENS_VENDOR_PRESETS` | `true` (a vendor service such as `scramble-pro` fills its host and asks for its values by name; see [Composer](tools/tokens/composer.md#vendor-repositories-with-a-license-key)) |
+| `tokens.composer_repository` | `AUTHAMA_TOKENS_COMPOSER_REPOSITORY` | `print` (the composer.json repositories entry after a vendor's credential is saved; `off` prints nothing) |
+| `tokens.paste` | `AUTHAMA_TOKENS_PASTE` | `true` (`token paste` reads a vendor's pasted auth.json; `false` refuses it) |
 | `keys.new_window_days` | `AUTHAMA_KEYS_NEW_WINDOW_DAYS` | `7` (days a key stays labelled new; `0` turns the label off; see [key lifecycle](tools/key-lifecycle.md#recency-new-keys-and-ages)) |
 | `keys.new_events` | `AUTHAMA_KEYS_NEW_EVENTS` | `created,added,rotated,deployed` (which events make a key new, comma-separated; `restored` may be added) |
 | `keys.new_until` | `AUTHAMA_KEYS_NEW_UNTIL` | `window` (a key stays new until the window ends or `ssh key ack`; `acknowledged` keeps it new until `ssh key ack`, however long) |

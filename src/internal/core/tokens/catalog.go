@@ -46,6 +46,19 @@ type EnterpriseHost struct {
 	Domains string // "" when Composer needs no *-domains entry
 }
 
+// Vendor is a commercial package vendor whose Composer repository takes an
+// account name and a license key over http-basic: the service key it is
+// known by, the host its credential is saved for, the composer.json
+// repositories url it documents, and what it calls each value.
+type Vendor struct {
+	Key        string `json:"-"`
+	Label      string `json:"label"`
+	Host       string `json:"host"`
+	Repository string `json:"repository"`
+	Username   string `json:"username"`
+	Password   string `json:"password"`
+}
+
 // MenuItem is one entry of the "which tool?" menu.
 type MenuItem struct {
 	Key   string `json:"key"`
@@ -66,6 +79,8 @@ type Catalog struct {
 	enterpriseOrder []string
 	Providers       map[string][]Provider
 	providerOrder   []string
+	Vendors         map[string]Vendor
+	vendorOrder     []string
 	DefaultConfig   string // the built-in minimal config, as JSON text
 }
 
@@ -144,6 +159,7 @@ func parseCatalog(text string) (*Catalog, error) {
 				Cloud   *string `json:"cloud"`
 				Domains *string `json:"domains"`
 			} `json:"enterprise_hosts"`
+			Vendors map[string]Vendor `json:"vendors"`
 		} `json:"composer"`
 		Providers map[string][]Provider `json:"providers"`
 	}
@@ -158,7 +174,18 @@ func parseCatalog(text string) (*Catalog, error) {
 		Services:        raw.Composer.Services,
 		Enterprise:      map[string]EnterpriseHost{},
 		Providers:       raw.Providers,
+		Vendors:         map[string]Vendor{},
 		DefaultConfig:   string(raw.Default),
+	}
+	for k, v := range raw.Composer.Vendors {
+		if raw.Composer.Services[k] != "http-basic" {
+			return nil, fmt.Errorf("token catalog: vendor %q needs an http-basic service of the same name", k)
+		}
+		if v.Host == "" || v.Repository == "" {
+			return nil, fmt.Errorf("token catalog: vendor %q needs a host and a repository", k)
+		}
+		v.Key = k
+		c.Vendors[k] = v
 	}
 	for m := range raw.Composer.TokenMethods {
 		c.TokenMechanisms[m] = true
@@ -188,6 +215,7 @@ func parseCatalog(text string) (*Catalog, error) {
 		if co, ok := comp.(*object); ok {
 			c.serviceOrder = keysOf(co, "services")
 			c.enterpriseOrder = keysOf(co, "enterprise_hosts")
+			c.vendorOrder = keysOf(co, "vendors")
 		}
 	}
 	return c, nil
@@ -258,6 +286,13 @@ func hostLabels() map[string]string {
 			}
 		}
 	}
+	for _, k := range c.vendorOrder {
+		if v := c.Vendors[k]; v.Host != "" {
+			if _, ok := labels[v.Host]; !ok {
+				labels[v.Host] = v.Label
+			}
+		}
+	}
 	for _, svc := range c.enterpriseOrder {
 		cloud := c.Enterprise[svc].Cloud
 		if cloud == "" {
@@ -317,6 +352,33 @@ func Describe(target, host string) string {
 		return provider + " · " + role
 	}
 	return role
+}
+
+// VendorFor is the vendor a Composer service names, if it is one.
+func VendorFor(service string) (Vendor, bool) {
+	v, ok := cat().Vendors[service]
+	return v, ok
+}
+
+// VendorForHost is the vendor whose repository is host, if any.
+func VendorForHost(host string) (Vendor, bool) {
+	c := cat()
+	for _, k := range c.vendorOrder {
+		if v := c.Vendors[k]; strings.EqualFold(v.Host, host) {
+			return v, true
+		}
+	}
+	return Vendor{}, false
+}
+
+// Vendors lists the catalog's vendors in catalog order.
+func Vendors() []Vendor {
+	c := cat()
+	out := make([]Vendor, 0, len(c.vendorOrder))
+	for _, k := range c.vendorOrder {
+		out = append(out, c.Vendors[k])
+	}
+	return out
 }
 
 // LoadCatalogServices is the Composer service -> mechanism map.

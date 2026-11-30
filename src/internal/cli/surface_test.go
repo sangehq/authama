@@ -503,6 +503,8 @@ var goOnly = map[string]string{
 	"token status --project":          "tokens - atm --project",
 	"token status --json":             "tokens - machine-readable status",
 	"token shell-aliases":             "tokens - atm-aliases: the atm shell aliases",
+	"token composer-repo":             "tokens - add a vendor's Composer repository to a project's composer.json through composer config (owner 2026-11-30)",
+	"token paste":                     "tokens - save the http-basic credential a vendor's pasted auth.json names (owner 2026-11-30)",
 	"token shell-aliases --install":   "tokens - atm-aliases install",
 	"token shell-aliases --uninstall": "tokens - atm-aliases remove",
 	"token shell-aliases --print":     "tokens - atm-aliases print",

@@ -117,6 +117,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Vendor Composer repositories that take a license key.** Five vendor services know their host and what they call each value: `scramble-pro` (satis.dedoc.co), `laravel-nova`, `laravel-spark`, `magento` and `unlock-sh`. So `token set --service scramble-pro --username you@example.com` needs no `--server` and asks for the "License key". After it saves, it prints the `repositories` entry the vendor needs in `composer.json`. `token composer-repo --service <vendor>` adds that entry through `composer config`, and never adds the credential. `token paste` reads a vendor's pasted `auth.json` block or install page from stdin or `--file`, takes the host and user name from it, and asks without echo for the password the paste leaves out. Three settings turn the parts off: `tokens.vendor_presets`, `tokens.composer_repository` (`print` or `off`) and `tokens.paste`. A new vendor is a `composer.vendors` catalog entry. `composer` joins the binaries authama may run.
+
 - **Release binaries for FreeBSD, OpenBSD and NetBSD.** freebsd and openbsd on amd64 and arm64, and
   netbsd on amd64 (the SQLite driver does not build for netbsd/arm64), from GoReleaser and
   `make cross`; `install.sh` recognises the three. They are compiled on every build but not run in
