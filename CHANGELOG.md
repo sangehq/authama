@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The shell startup file's backup is written atomically and never through a link.** `token alias`
+  opened `<file>.authama-bak` with `O_TRUNC`, following a symlink there and keeping an older backup's
+  mode; it now writes a temp file with the startup file's mode and renames it into place.
 - **A key overwrite that fails part-way puts the old pair back.** The old pair was archived to
   `old/` before the new one moved in, so a failed move left the profile with no key. Archiving a
   half pair is undone the same way.
