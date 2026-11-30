@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A key overwrite that fails part-way puts the old pair back.** The old pair was archived to
+  `old/` before the new one moved in, so a failed move left the profile with no key. Archiving a
+  half pair is undone the same way.
 - **An inline `AUTHAMA_SERVE_HANDOFF` no longer hands secrets to a restarted server.** The
   inline JSON form, written by builds before the file handoff, skipped the file check, so anything
   that could set the variable could give the new server sessions, sign-in links and a control key.

@@ -102,16 +102,22 @@ func (k *KeyStore) Generate(privPath, keyType, comment, passphrase string, overw
 		return GenResult{}, err
 	}
 	// The old pair is only displaced once a replacement exists, so a failed mint
-	// cannot leave the profile without a key.
+	// cannot leave the profile without a key; and if moving the new pair in
+	// fails, the old one goes back (review F9).
+	restore := func() {}
 	if overwrite {
-		if err := archivePredecessor(privPath, k.archiveDir, k.archiveName); err != nil {
+		var err error
+		if restore, err = archivePredecessor(privPath, k.archiveDir, k.archiveName); err != nil {
 			return GenResult{}, err
 		}
 	}
-	if err := os.Rename(staged, privPath); err != nil {
+	if err := rename(staged, privPath); err != nil {
+		restore()
 		return GenResult{}, err
 	}
-	if err := os.Rename(pubPath(staged), pubPath(privPath)); err != nil {
+	if err := rename(pubPath(staged), pubPath(privPath)); err != nil {
+		_ = rename(privPath, staged) // the new private key back out of the way
+		restore()
 		return GenResult{}, err
 	}
 	if err := perms.SetPerms(privPath, perms.PrivateKeyMode); err != nil {
@@ -239,23 +245,29 @@ func (k *KeyStore) PublicFromPrivate(privPath string) (pub string, encrypted boo
 
 // archivePredecessor moves the key being replaced into the profile's old/ dir,
 // the same place rotation parks a superseded key, keeping the one-predecessor
-// invariant.
+// invariant. It returns restore, which moves whatever it archived back.
 //
 // Overwriting used to just unlink the pair and lean on the pre-mutation snapshot
 // to make that reversible. Snapshots no longer carry private keys, so without
 // this an overwrite would be unrecoverable.
-func archivePredecessor(privPath, oldDir, name string) error {
+func archivePredecessor(privPath, oldDir, name string) (restore func(), err error) {
+	var moved [][2]string
+	restore = func() {
+		for i := len(moved) - 1; i >= 0; i-- {
+			_ = rename(moved[i][1], moved[i][0])
+		}
+	}
 	if !exists(privPath) {
-		return nil
+		return restore, nil
 	}
 	if oldDir == "" {
 		oldDir = filepath.Join(filepath.Dir(privPath), "old")
 	}
 	if err := os.MkdirAll(oldDir, perms.DirMode); err != nil {
-		return err
+		return restore, err
 	}
 	if err := perms.SetPerms(oldDir, perms.DirMode); err != nil {
-		return err
+		return restore, err
 	}
 	if name == "" {
 		name = filepath.Base(privPath)
@@ -268,12 +280,17 @@ func archivePredecessor(privPath, oldDir, name string) error {
 			continue
 		}
 		_ = os.Remove(m.to) // at most one predecessor is kept
-		if err := os.Rename(m.from, m.to); err != nil {
-			return fmt.Errorf("could not archive the key being replaced: %w", err)
+		if err := rename(m.from, m.to); err != nil {
+			restore() // a half-archived pair goes back where it was
+			return func() {}, fmt.Errorf("could not archive the key being replaced: %w", err)
 		}
+		moved = append(moved, [2]string{m.from, m.to})
 	}
-	return nil
+	return restore, nil
 }
+
+// rename is os.Rename, a variable so a test can make one move fail.
+var rename = os.Rename
 
 // exists reports whether a path exists, without following symlinks: a symlink
 // sitting at a key path is something to notice, not something to write through.

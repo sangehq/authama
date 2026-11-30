@@ -232,3 +232,39 @@ func TestGenerateCleansStagingOnSuccess(t *testing.T) {
 		t.Errorf("staging directories left behind: %v", leftovers)
 	}
 }
+
+// The old pair is archived before the new one moves in. If that move fails
+// (a full disk, a permissions change), the profile must not be left with no
+// key (review F9): the archived pair goes back to where it was.
+func TestAFailedOverwritePutsTheOldKeyBack(t *testing.T) {
+	for _, failing := range []string{"private", "public"} {
+		t.Run(failing, func(t *testing.T) {
+			dir := t.TempDir()
+			priv := filepath.Join(dir, "id_ed25519")
+			if _, err := New().Generate(priv, "ed25519", "first", "", false); err != nil {
+				t.Fatal(err)
+			}
+			before, _ := os.ReadFile(priv)
+			beforePub, _ := os.ReadFile(priv + ".pub")
+
+			real := rename
+			t.Cleanup(func() { rename = real })
+			rename = func(from, to string) error {
+				staged := strings.Contains(from, ".mint-")
+				if staged && (failing == "private") == !strings.HasSuffix(from, ".pub") {
+					return os.ErrPermission
+				}
+				return real(from, to)
+			}
+			if _, err := New().Generate(priv, "ed25519", "second", "", true); err == nil {
+				t.Fatal("the overwrite reported success")
+			}
+			if got, err := os.ReadFile(priv); err != nil || string(got) != string(before) {
+				t.Errorf("the private key is not the one that was there: %v", err)
+			}
+			if got, err := os.ReadFile(priv + ".pub"); err != nil || string(got) != string(beforePub) {
+				t.Errorf("the public key is not the one that was there: %v", err)
+			}
+		})
+	}
+}
