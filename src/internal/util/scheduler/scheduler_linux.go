@@ -11,10 +11,20 @@ import (
 )
 
 // Install registers a daily job: a systemd --user timer if available, else cron.
+// systemctl being installed does not mean a user manager runs: in a container,
+// under WSL or over a plain SSH session `systemctl --user` has no bus and the
+// timer cannot be enabled. Then cron is used, when there is one.
 func Install(command, label string) error {
 	switch {
 	case has("systemctl"):
-		return installSystemd(command, label)
+		err := installSystemd(command, label)
+		if err == nil || !has("crontab") {
+			return err
+		}
+		if cerr := installCron(command, label); cerr != nil {
+			return fmt.Errorf("systemd --user timer: %v; cron: %w", err, cerr)
+		}
+		return nil
 	case has("crontab"):
 		return installCron(command, label)
 	default:

@@ -166,7 +166,7 @@ the tree and the suggestions, without the menus.
   `.state/structure.json`).
 - **In the background.** `ssh structure install` registers a job that runs
   `authama ssh structure check --notify --quiet` every 15 minutes: a launchd agent (`StartInterval`) on macOS, a
-  systemd user timer (`OnUnitActiveSec=15min`, or a cron line where there is no systemd) on Linux, a Scheduled Task
+  systemd user timer (`OnUnitActiveSec=15min`, or a cron line where there is no systemd user manager) on Linux, a Scheduled Task
   (`/SC MINUTE /MO 15`) on Windows, under the label `authama.structure`. Each run records file events, refreshes the
   suggestions and posts one desktop notification naming the new ones (each is named once; set
   `AUTHAMA_NOTIFICATIONS=false` to silence it). `ssh structure uninstall` removes it. Both refuse in

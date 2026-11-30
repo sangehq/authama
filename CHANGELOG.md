@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Scheduling a job on Linux falls back to cron when systemd has no user session.** With
+  `systemctl` installed but no user manager running (containers, WSL, a plain SSH session),
+  enabling the timer failed and the install stopped, even with `crontab` available.
 - **A `NAME=   # note` line in a `.env` file is an empty value everywhere.** The checklist and
   `token apply --source` read token files with a second parser that kept the trailing comment, so
   the checklist called an unset token set and `--source` could pass `# note` on as the secret.
