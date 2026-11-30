@@ -10,6 +10,7 @@ import (
 	"github.com/sangehq/authama/src/internal/services/browsers"
 	"github.com/sangehq/authama/src/internal/util/applog"
 	"github.com/sangehq/authama/src/internal/util/paths"
+	"github.com/sangehq/authama/src/internal/util/testcred"
 	"github.com/sangehq/authama/src/internal/util/tz"
 )
 
@@ -69,15 +70,19 @@ func TestCommandsAreLoggedAndReadBack(t *testing.T) {
 func TestTheLogNeverHoldsASecretArgument(t *testing.T) {
 	withStartup(t)
 	p := editHome(t)
-	_ = runLogged(t, "token", "add", "npm", "Super"+"SecretValue")
-	_ = runLogged(t, "token", "add", "npm", "--token", "Super"+"SecretValue")
-	_ = runLogged(t, "owner", "pin", "set", "8642")
-	_ = runLogged(t, "ssh", "profile", "add", "--passphrase=8642", "work")
+	// Generated, and long: a short fixed value such as a four-digit PIN can
+	// turn up inside a log line's timestamp ("...44.8642089Z"), which failed
+	// this test on Windows with nothing leaked.
+	token, pin := testcred.Secret("token"), testcred.Secret("pin")
+	_ = runLogged(t, "token", "add", "npm", token)
+	_ = runLogged(t, "token", "add", "npm", "--token", token)
+	_ = runLogged(t, "owner", "pin", "set", pin)
+	_ = runLogged(t, "ssh", "profile", "add", "--passphrase="+pin, "work")
 	b, _ := os.ReadFile(filepath.Join(p.LogDir(), applog.FileName))
 	if len(b) == 0 {
 		t.Fatal("nothing was logged")
 	}
-	for _, s := range []string{"SuperSecretValue", "8642"} {
+	for _, s := range []string{token, pin} {
 		if strings.Contains(string(b), s) {
 			t.Fatalf("the log holds %q:\n%s", s, b)
 		}
