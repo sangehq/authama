@@ -422,6 +422,7 @@ func TestLocalPathMatchesIsLocalURL(t *testing.T) {
 		"/", "/hosts", "/hosts?theme=dark", "/a/b", "/%2F", "/%5C",
 		"", "hosts", "//", "//evil.example", "/\\evil.example", "/\\",
 		"https://evil.example/", "\\\\evil.example", " /hosts",
+		"/\t/evil.example", "/\n/evil.example", "/\r\n/evil.example", "/hosts\t", "/a\x7f", "/\x00",
 	}
 	for _, c := range cases {
 		if got, want := localPath.MatchString(c), isLocalURL(c); got != want {

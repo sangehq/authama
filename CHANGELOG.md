@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The sign-in and unlock redirects refuse a path with a control character.** Browsers drop tabs
+  and line breaks from a URL, so `next=/%09/evil.example` arrived as `//evil.example`, another
+  host; with no PIN set, `/unlock` redirected there at once. Such a `next` now goes to `/`.
 - **Scheduling a job on Linux falls back to cron when systemd has no user session.** With
   `systemctl` installed but no user manager running (containers, WSL, a plain SSH session),
   enabling the timer failed and the install stopped, even with `crontab` available.
