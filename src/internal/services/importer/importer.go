@@ -1015,6 +1015,9 @@ func (im *Importer) adoptKey(m *manifest.Manifest, srcPriv, profile, keyName str
 	// profile directory that is a symlink had its target made 0700, wherever
 	// it pointed (review A-SEC-15). The key itself is written O_EXCL, never
 	// through a link; its directory is held to the same rule.
+	if outside(im.p.SSHDir, filepath.Dir(dstPriv)) {
+		return false, filepath.Dir(dstPriv) + " is outside " + im.p.SSHDir + "; authama will not write a key there"
+	}
 	if link := linkUnder(im.p.SSHDir, filepath.Dir(dstPriv)); link != "" {
 		return false, link + " is a symbolic link; authama will not write a key through it"
 	}
@@ -1050,9 +1053,13 @@ func (im *Importer) adoptKey(m *manifest.Manifest, srcPriv, profile, keyName str
 // a link - a ~/.ssh kept in a dotfiles checkout is ordinary - but nothing
 // authama creates under it may be. A component that does not exist yet is
 // not a link.
+//
+// A dir outside base is not checked here: adoptKey refuses it first, with
+// outside. A name that only starts with dots ("..x") is inside, and is walked
+// like any other (review F11).
 func linkUnder(base, dir string) string {
 	rel, err := filepath.Rel(base, dir)
-	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == "." || outside(base, dir) {
 		return ""
 	}
 	cur := base
@@ -1067,6 +1074,13 @@ func linkUnder(base, dir string) string {
 		}
 	}
 	return ""
+}
+
+// outside reports whether dir is not base or under it: a relative path from
+// base that climbs out, or none at all.
+func outside(base, dir string) bool {
+	rel, err := filepath.Rel(base, dir)
+	return err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (im *Importer) safeFingerprint(probe string) string {
