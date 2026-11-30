@@ -36,6 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A flood of bad API tokens no longer locks out valid ones.** Once 300 bad tokens a minute
+  arrived from all addresses together, every request was refused before its token was read, so
+  one client could keep every legitimate one out. The ceiling now refuses bad tokens only; the
+  per-address window is unchanged.
 - **The sign-in and unlock redirects refuse a path with a control character.** Browsers drop tabs
   and line breaks from a URL, so `next=/%09/evil.example` arrived as `//evil.example`, another
   host; with no PIN set, `/unlock` redirected there at once. Such a `next` now goes to `/`.

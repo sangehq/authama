@@ -98,6 +98,12 @@ func (a apiServer) signIn(next http.Handler) http.Handler {
 		}
 		tok, ok := apitokens.Check(a.s.opts.Engine.Home(), strings.TrimSpace(secret), apitokens.ScopeRead, a.s.now())
 		if !ok {
+			// Past the ceiling over every address, a bad token is refused
+			// without counting; a good one, checked above, still gets in.
+			if wait := a.s.apiFails.ceiling(a.s.now()); wait > 0 {
+				retryAfter(w, wait)
+				return
+			}
 			a.s.apiFails.fail(host, a.s.now())
 			w.Header().Set("WWW-Authenticate", `Bearer realm="authama", error="invalid_token"`)
 			apiError(w, http.StatusUnauthorized, "invalid_token", "That API token is not valid: it was revoked, has expired, or never existed.")
