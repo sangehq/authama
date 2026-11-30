@@ -36,6 +36,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **An inline `AUTHAMA_SERVE_HANDOFF` no longer hands secrets to a restarted server.** The
+  inline JSON form, written by builds before the file handoff, skipped the file check, so anything
+  that could set the variable could give the new server sessions, sign-in links and a control key.
+  It is still read, but only for where the old server listened: after restarting from such an older
+  build, open pages sign in again.
 - **`serve --token-file` writes the sign-in address privately, and never through a link.** It
   wrote into an existing file before setting it to 0600, and followed a symlink at the path; it
   now writes a 0600 temp file and renames it into place.

@@ -59,7 +59,9 @@ func takeHandoff() *serveHandoff {
 	}
 	_ = os.Unsetenv(envnames.ServeHandoff)
 	// This build passes a file's name; an older one passed the JSON itself.
+	inline := true
 	if path, ok := strings.CutPrefix(v, handoffFilePrefix); ok {
+		inline = false
 		// Only a file handoffEnv could have made is read, and removed: the
 		// variable is not trusted to name any file (audit A-SEC-04).
 		if !isHandoffFile(path) {
@@ -77,6 +79,18 @@ func takeHandoff() *serveHandoff {
 	// one); one with neither, or no port, is not a handoff.
 	if json.Unmarshal([]byte(v), &h) != nil || (h.Control == "" && h.Token == "") || h.Port <= 0 {
 		return nil
+	}
+	if inline {
+		// The inline form skips the file check above, so anything that can
+		// set the variable could hand this server sessions, sign-in links and
+		// a control key (review F8). It is still taken, for a restart from a
+		// build older than the file handoff, but only for where the old
+		// server listened: its pages sign in again and the control key is
+		// fresh.
+		//
+		// Deprecated: the inline form is removable no earlier than v0.2.0,
+		// once no supported build writes it.
+		h.Control, h.Sessions, h.Links = "", nil, nil
 	}
 	return &h
 }
