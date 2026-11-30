@@ -36,6 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The fallback notifier no longer reaches the screen under tests or in CI, and never uses
+  `terminal-notifier`.** It runs only when go-notifykit cannot be set up, and it ignored
+  `AUTHAMA_NOTIFICATIONS=off`, `AUTHAMA_NOTIFY_DESKTOP`, `NOTIFYKIT_DESKTOP`, `go test` and `CI`.
+  It now follows the same switches as go-notifykit, and on macOS it goes straight to `osascript`.
 - **A refused `history reset` no longer lists moves it does not make.** With a wrong `--confirm` word,
   or no terminal to ask on, it printed each `move ... -> ...` and then refused; it now refuses first.
 - **An unreadable `~/.ssh/config` or `known_hosts` is no longer overwritten.** A config that
