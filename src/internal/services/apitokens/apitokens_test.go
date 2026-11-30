@@ -139,3 +139,26 @@ func TestACreateDuringCheckIsKept(t *testing.T) {
 		t.Error("LastUsed was not recorded")
 	}
 }
+
+// Check reads the token file through a cache (review F12). A revoke rewrites
+// the file, so the very next Check must see it: a cached list must never let
+// a revoked token in.
+func TestARevokeIsSeenByTheNextCheckThroughTheCache(t *testing.T) {
+	p := paths.Paths{ConfigDir: t.TempDir()}
+	now := time.Now()
+	secret, _, err := Create(p, "ci", 0, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, ok := Check(p, secret, ScopeRead, now); !ok {
+			t.Fatalf("check %d refused a valid token", i+1)
+		}
+	}
+	if err := Revoke(p, "ci"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Check(p, secret, ScopeRead, now); ok {
+		t.Fatal("a revoked token was let in from the cache")
+	}
+}

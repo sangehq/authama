@@ -36,6 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **API requests and remembered-browser sessions no longer read a file each time.** Every API call
+  read and parsed the token file, and every request from a remembered browser read `browsers.json`.
+  Both now keep the parsed file until it changes, which a stat detects, so a revoke or a forgotten
+  browser still takes effect on the next request.
 - **A job keeps only its last 5,000 lines of output.** A looping job or a very large bulk run grew
   the web server's memory without bound. Older lines are let go, the job's page says how many, and
   its live stream skips them rather than sending lines out of order.
