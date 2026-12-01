@@ -210,12 +210,14 @@ Every command also takes the global flag:
 - [`authama token`](#authama-token) - Package-manager and git auth tokens: Composer, npm, Docker, git, netrc
   - [`authama token apply`](#authama-token-apply) - Resolve the token config from the environment and write each tool's credential file
   - [`authama token audit`](#authama-token-audit) - Check the credential files are owner-only and a project's .gitignore covers them; write nothing
+  - [`authama token composer-repo`](#authama-token-composer-repo) - Add a vendor's Composer repository to a project's composer.json (never a credential)
   - [`authama token copy`](#authama-token-copy) - Copy one installed token to the clipboard without printing it
   - [`authama token delete`](#authama-token-delete) - Delete one installed token from its tool's credential file
   - [`authama token examples`](#authama-token-examples) - Show what each tool's credential file looks like, with placeholder values
   - [`authama token import`](#authama-token-import) - Copy an auth-token-manager (or any) token config to tokens.json, so the old location stops being read
   - [`authama token init`](#authama-token-init) - Write a starter token config (never over an existing file)
   - [`authama token list`](#authama-token-list) - List the tokens installed in the credential files (secrets masked)
+  - [`authama token paste`](#authama-token-paste) - Save the http-basic credential a vendor's pasted auth.json or install instructions name
   - [`authama token providers`](#authama-token-providers) - List the Composer services and the known registries and git hosts a token can name
   - [`authama token set`](#authama-token-set) - Add or replace one token in its tool's credential file (the secret is read from stdin or a hidden prompt)
   - [`authama token shell-aliases`](#authama-token-shell-aliases) - Show, install or remove the atm shell aliases (atm, atm-ui, atm-doctor, atm-init)
@@ -4876,12 +4878,14 @@ Subcommands:
 
 - [`apply`](#authama-token-apply) - Resolve the token config from the environment and write each tool's credential file
 - [`audit`](#authama-token-audit) - Check the credential files are owner-only and a project's .gitignore covers them; write nothing
+- [`composer-repo`](#authama-token-composer-repo) - Add a vendor's Composer repository to a project's composer.json (never a credential)
 - [`copy`](#authama-token-copy) - Copy one installed token to the clipboard without printing it
 - [`delete`](#authama-token-delete) - Delete one installed token from its tool's credential file
 - [`examples`](#authama-token-examples) - Show what each tool's credential file looks like, with placeholder values
 - [`import`](#authama-token-import) - Copy an auth-token-manager (or any) token config to tokens.json, so the old location stops being read
 - [`init`](#authama-token-init) - Write a starter token config (never over an existing file)
 - [`list`](#authama-token-list) - List the tokens installed in the credential files (secrets masked)
+- [`paste`](#authama-token-paste) - Save the http-basic credential a vendor's pasted auth.json or install instructions name
 - [`providers`](#authama-token-providers) - List the Composer services and the known registries and git hosts a token can name
 - [`set`](#authama-token-set) - Add or replace one token in its tool's credential file (the secret is read from stdin or a hidden prompt)
 - [`shell-aliases`](#authama-token-shell-aliases) - Show, install or remove the atm shell aliases (atm, atm-ui, atm-doctor, atm-init)
@@ -4947,6 +4951,36 @@ Flags:
       --config string    check the tools this token config uses
       --project string   check the project's files and .gitignore
       --target strings   only these tools (repeatable: composer, npm, docker, git, netrc, pypi, cargo, gem, gradle, maven, yarn, helm, helm-oci, gh)
+```
+
+## authama token composer-repo
+
+Adds the composer repository a vendor documents to the project's composer.json,
+through `composer config repositories.<name> composer <url>`, so Composer edits its
+own file and keeps its layout. --service names a vendor (see `token providers`)
+and supplies the url and the name; --url and --name give any other repository.
+A repository already listed with that url is left alone. The credential goes in
+auth.json, through `token set` or `token paste`, never in composer.json.
+
+```
+authama token composer-repo [flags]
+```
+
+Examples:
+
+```sh
+  authama token composer-repo --service scramble-pro
+  authama token composer-repo --url https://satis.example.org --name acme --project ../shop
+```
+
+Flags:
+
+```
+      --dry-run[=true|false]   print the composer config command and run nothing
+      --name string            the repository's name in composer.json (default: the vendor's service name)
+      --project string         the project directory holding composer.json (default: this directory)
+      --service string         a vendor service, e.g. scramble-pro or laravel-nova (see token providers)
+      --url string             the repository url, when it is not a vendor's
 ```
 
 ## authama token copy
@@ -5104,6 +5138,36 @@ Flags:
   -y, --yes[=true|false]      reveal without asking
 ```
 
+## authama token paste
+
+Reads a vendor's auth.json http-basic block, or the install instructions that hold
+one, from --file or standard input, and saves that credential to Composer's
+auth.json. It takes the host and user name from the paste, and the password too
+when the paste carries one; what the paste leaves out is asked for at a
+terminal, the password without echo. A host the catalog knows (see `token
+providers`) is saved under its vendor service; any other under --service,
+satis by default. tokens.paste turns this command off.
+
+```
+authama token paste [flags]
+```
+
+Examples:
+
+```sh
+  pbpaste | authama token paste
+  authama token paste --file vendor-instructions.txt
+```
+
+Flags:
+
+```
+      --dry-run[=true|false]   say what would be saved and save nothing
+      --file string            read the paste from this file instead of standard input
+      --project string         write the project's auth.json instead of the user one
+      --service string         the http-basic Composer service to save it under, when the host is not a known vendor (default satis)
+```
+
 ## authama token providers
 
 The token catalog: every Composer service `token set --service` and the
@@ -5130,6 +5194,12 @@ docker, git and netrc also need --username and read a password or token. The sec
 from standard input when it is piped, else from a prompt that does not echo; it
 is never a flag, so it stays out of shell history and the process list.
 
+A vendor service (scramble-pro, laravel-nova, laravel-spark, magento, unlock-sh)
+knows its host, so --server may be left out, and asks for the values by the
+vendor's names (an account email and a license key); tokens.vendor_presets
+turns that off. After it saves, it prints the composer.json repositories entry
+the vendor needs, unless tokens.composer_repository is off.
+
 ```
 authama token set [flags]
 ```
@@ -5138,6 +5208,7 @@ Examples:
 
 ```sh
   printf %s "$GH_TOKEN" | authama token set --service github --server github.com
+  authama token set --service scramble-pro --username you@example.com
   authama token set --target npm --server npm.pkg.github.com --scope @acme
   authama token set --target git --server github.com --username octocat
 ```

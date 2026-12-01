@@ -110,6 +110,11 @@
       "user_env": "SPARK_USERNAME",
       "pass_env": "SPARK_LICENSE"
     },
+    "satis.dedoc.co": {
+      "service": "scramble-pro",
+      "user_env": "SCRAMBLE_PRO_USERNAME",
+      "pass_env": "SCRAMBLE_PRO_LICENSE"
+    },
     "bearer.example.org": {
       "service": "generic-token",
       "env": "BEARER_TOKEN"

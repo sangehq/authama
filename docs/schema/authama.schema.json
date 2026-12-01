@@ -370,6 +370,14 @@
     "tokens": {
       "additionalProperties": false,
       "properties": {
+        "composer_repository": {
+          "description": "After `token set` or `token paste` saves a vendor's credential, print the composer.json repositories entry the vendor needs (print) or nothing (off). `token composer-repo` adds the entry to a project either way. Sets $AUTHAMA_TOKENS_COMPOSER_REPOSITORY. Default: print.",
+          "enum": [
+            "print",
+            "off"
+          ],
+          "type": "string"
+        },
         "docker_creds_store": {
           "description": "What to do with registries Docker keeps in a credential store: store them with `docker login` or refuse and warn. Sets $AUTHAMA_DOCKER_CREDS_STORE. Default: ask at a terminal, else refuse.",
           "enum": [
@@ -377,6 +385,16 @@
             "refuse"
           ],
           "type": "string"
+        },
+        "paste": {
+          "default": true,
+          "description": "Let `token paste` read a vendor's pasted auth.json or install instructions and save the http-basic credential it names, asking only for what the paste leaves out. Off: `token paste` refuses. Sets $AUTHAMA_TOKENS_PASTE. Default: true.",
+          "type": "boolean"
+        },
+        "vendor_presets": {
+          "default": true,
+          "description": "Let `token set --service <vendor>` (scramble-pro, laravel-nova, laravel-spark, magento, unlock-sh; see `token providers`) fill in the vendor's host and ask for the values by the vendor's names, such as account email and license key. Off: those services need --server and --username like any other. Sets $AUTHAMA_TOKENS_VENDOR_PRESETS. Default: true.",
+          "type": "boolean"
         }
       },
       "type": "object"

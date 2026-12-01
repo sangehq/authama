@@ -52,7 +52,7 @@ func newTokenCmd() *cobra.Command {
 	cmd.AddCommand(newTokenListCmd(), newTokenShowCmd(), newTokenStatusCmd(), newTokenSetCmd(),
 		newTokenDeleteCmd(), newTokenCopyCmd(), newTokenApplyCmd(), newTokenExamplesCmd(),
 		newTokenInitCmd(), newTokenProvidersCmd(), newTokenAuditCmd(), newTokenImportCmd(),
-		newTokenShellAliasesCmd())
+		newTokenShellAliasesCmd(), newTokenComposerRepoCmd(), newTokenPasteCmd())
 	return cmd
 }
 
@@ -239,6 +239,7 @@ func newTokenSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "set",
 		Example: "  printf %s \"$GH_TOKEN\" | " + brand.Command + " token set --service github --server github.com" + "\n" +
+			"  " + brand.Command + " token set --service scramble-pro --username you@example.com" + "\n" +
 			"  " + brand.Command + " token set --target npm --server npm.pkg.github.com --scope @acme" + "\n" +
 			"  " + brand.Command + " token set --target git --server github.com --username octocat",
 		Short: "Add or replace one token in its tool's credential file (the secret is read from stdin or a hidden prompt)",
@@ -247,10 +248,26 @@ func newTokenSetCmd() *cobra.Command {
 			"`token providers`); otherwise give --target. Token tools read a token; http-basic,\n" +
 			"docker, git and netrc also need --username and read a password or token. The secret is read\n" +
 			"from standard input when it is piped, else from a prompt that does not echo; it\n" +
-			"is never a flag, so it stays out of shell history and the process list.",
+			"is never a flag, so it stays out of shell history and the process list.\n\n" +
+			"A vendor service (scramble-pro, laravel-nova, laravel-spark, magento, unlock-sh)\n" +
+			"knows its host, so --server may be left out, and asks for the values by the\n" +
+			"vendor's names (an account email and a license key); tokens.vendor_presets\n" +
+			"turns that off. After it saves, it prints the composer.json repositories entry\n" +
+			"the vendor needs, unless tokens.composer_repository is off.",
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			plan, err := tokensvc.SetSpec{Target: target, Service: service, Server: server, Username: username, Scope: scope}.Check()
+			spec := tokensvc.SetSpec{Target: target, Service: service, Server: server, Username: username, Scope: scope,
+				Presets: tokensvc.PresetsOn(tokenGetenv)}
+			// A vendor names its user name (an account email, a public key):
+			// ask for it by that name at a terminal rather than refuse.
+			if v, ok := tokens.VendorFor(service); ok && spec.Presets && spec.Username == "" && stdinIsTerminal() {
+				u, err := readTokenLine(c, tokensvc.Capitalise(v.Username))
+				if err != nil {
+					return err
+				}
+				spec.Username = u
+			}
+			plan, err := spec.Check()
 			if err != nil {
 				return err
 			}
@@ -271,7 +288,13 @@ func newTokenSetCmd() *cobra.Command {
 			}
 			target = plan.Target
 			mutation.LockForMutation(env.Paths)
-			return writeTokenTargets(cliTokenIO(c), env, set, []string{target}, project, mode, nil)
+			if err := writeTokenTargets(cliTokenIO(c), env, set, []string{target}, project, mode, nil); err != nil {
+				return err
+			}
+			if plan.Vendor != nil {
+				printRepositoryHint(c.OutOrStdout(), plan.Vendor.Label, plan.Vendor.Key, plan.Vendor.Repository)
+			}
+			return nil
 		},
 	}
 	cmd.Flags().StringVar(&target, "target", "", "the tool: npm, docker, git, netrc, pypi, cargo, gem, gradle, maven, yarn, helm, helm-oci or gh (Composer uses --service)")
