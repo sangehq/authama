@@ -8,15 +8,24 @@ import (
 	"testing"
 )
 
-// TestPortHolder: a taken port is named by asking its /healthz. The
-// sange-family tools answer it: imprimatur and authama with {"app": ...},
-// sange with plain "ok".
+// TestPortHolder: a taken port is named by asking its /healthz for JSON. The
+// sange-family tools answer {"app": ...}; sange does so only when asked for
+// JSON and answers plain "ok" otherwise, as builds before that did always, so
+// plain "ok" names no one for sure.
 func TestPortHolder(t *testing.T) {
 	serve := func(body string) string {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/healthz" {
 				http.NotFound(w, r)
 				return
+			}
+			// sange names itself only to a client that asks for JSON.
+			if body == "sange" {
+				if r.Header.Get("Accept") != "application/json" {
+					_, _ = w.Write([]byte("ok\n"))
+					return
+				}
+				body = `{"app":"sange"}`
 			}
 			_, _ = w.Write([]byte(body))
 		}))
@@ -31,7 +40,8 @@ func TestPortHolder(t *testing.T) {
 	_ = ln.Close()
 	cases := []struct{ name, addr, want string }{
 		{"imprimatur", serve(`{"app":"imprimatur","instance":"x"}`), "imprimatur"},
-		{"sange", serve("ok\n"), "sange"},
+		{"sange", serve("sange"), "sange"},
+		{"plain ok", serve("ok\n"), "an older sange, or another program answering ok"},
 		{"authama", serve(`{"app":"authama","instance":"x"}`), "another authama web UI"},
 		{"unknown", serve("<html>hi</html>"), "another program"},
 		{"nothing", free, "another program"},
