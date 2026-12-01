@@ -12,7 +12,7 @@ toolchain go1.27.4
 retract v0.1.6 // cached by the proxy from the pre-reset history
 
 require (
-	github.com/fsnotify/fsnotify v1.9.0
+	github.com/fsnotify/fsnotify v1.10.1
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/simtabi/go-notifykit/src v0.1.1
 	github.com/spf13/cobra v1.10.2
@@ -20,7 +20,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.59.0
 	golang.org/x/sys v0.50.0
-	modernc.org/sqlite v1.62.0
+	modernc.org/sqlite v1.63.0
 )
 
 require (
