@@ -110,9 +110,11 @@ imprimatur 7823), and the OS picks from its ephemeral range (49152 and up on mac
 and up on Linux), which holds none of them. `--port` pins a port and fails when that port is taken,
 naming what holds it.
 
-To name what holds a taken port, `serve` asks its `/healthz`: imprimatur answers with its name,
-another authama with its own, and sange with `ok`. Anything else is another program, and the
-message gives the command that shows its process:
+To name what holds a taken port, `serve` asks its `/healthz` for JSON (`Accept:
+application/json`): sange, imprimatur and another authama each answer with their name. A plain
+`ok` is what sange builds answered before they named themselves, and what many other programs
+answer, so it is reported as "an older sange, or another program answering ok". Anything else is
+another program. The message gives the command that shows the process:
 
 ```text
 port 7822 is in use by imprimatur (see its process with `lsof -nP -iTCP:7822 -sTCP:LISTEN`); listening on 52114 instead

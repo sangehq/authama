@@ -24,7 +24,9 @@ var commandLong = map[string]string{
 		"with an HttpOnly, SameSite=Strict cookie whose secret changes on every sign-in. Only a hash of it\n" +
 		"is kept. The Settings page lists them too.",
 	"serve browsers forget": "Forget remembered browsers, by the ids `serve browsers` lists, or every one with --all. A\n" +
-		"forgotten browser's session ends on its next page, and it needs a sign-in link again (run `authama`).",
+		"forgotten browser's session ends on its next page, and it needs a sign-in link again (run `authama`).\n" +
+		"Ids are hex; one remembered by an earlier build may begin with \"-\": put -- before it\n" +
+		"(`authama serve browsers forget -- -Xy...`).",
 	"settings timezone": "The time zone every time is shown in, in the terminal and the web UI: display.timezone, an IANA\n" +
 		"name such as Europe/Berlin or UTC. Unset, it is this system's zone. Stored times stay UTC. --tz\n" +
 		"<zone>, or $AUTHAMA_TIMEZONE, overrides it for one command.",

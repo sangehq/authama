@@ -36,6 +36,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A taken port's holder is named by asking `/healthz` for JSON.** sange now answers `{"app":"sange"}` to `Accept: application/json`, so authama names it as it does imprimatur. A plain `ok` no longer counts as sange: older sange builds and many other programs answer that, and it is reported as "an older sange, or another program answering ok".
+- **A remembered browser's id never begins with "-"** (`serve browsers`). Ids were the first 16 characters of base64url, so about one in 64 began with "-", and `authama serve browsers forget <id>` read it as a flag; the CLI test that forgets one failed at the same rate. New ids are 16 lowercase hex characters, as the command's example already showed. An id remembered by an earlier build still works; one that begins with "-" is forgotten with `--` before it, which the help now says.
 - **API requests and remembered-browser sessions no longer read a file each time.** Every API call
   read and parsed the token file, and every request from a remembered browser read `browsers.json`.
   Both now keep the parsed file until it changes, which a stat detects, so a revoke or a forgotten

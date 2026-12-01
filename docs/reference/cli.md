@@ -1606,6 +1606,8 @@ Flags:
 
 Forget remembered browsers, by the ids `serve browsers` lists, or every one with --all. A
 forgotten browser's session ends on its next page, and it needs a sign-in link again (run `authama`).
+Ids are hex; one remembered by an earlier build may begin with "-": put -- before it
+(`authama serve browsers forget -- -Xy...`).
 
 ```
 authama serve browsers forget [id...] [flags]
