@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -144,5 +145,21 @@ func TestACookieSeveralRotationsOldForgetsTheBrowser(t *testing.T) {
 	}
 	if Known(path, id, now.Add(10*time.Minute)) {
 		t.Fatal("the browser is still remembered")
+	}
+}
+
+// A browser id is typed on the command line (`serve browsers forget <id>`),
+// so it is lowercase hex: a base64url id began with "-" about one time in 64
+// and was then read as a flag.
+func TestBrowserIDsAreHexAndNeverStartWithADash(t *testing.T) {
+	hex := regexp.MustCompile(`^[0-9a-f]{16}$`)
+	for i := 0; i < 2000; i++ {
+		if id := newID(); !hex.MatchString(id) {
+			t.Fatalf("id %q is not 16 lowercase hex characters", id)
+		}
+	}
+	id, _, err := Remember(filepath.Join(t.TempDir(), "browsers.json"), "Firefox on Linux", time.Now(), time.Hour)
+	if err != nil || !hex.MatchString(id) {
+		t.Fatalf("Remember gave id %q (%v)", id, err)
 	}
 }

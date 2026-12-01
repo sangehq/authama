@@ -73,6 +73,16 @@ type file struct {
 // cookie was copied, and the browser has been forgotten.
 var ErrReused = errors.New("a remembered browser's cookie was used after it was replaced; that browser is forgotten")
 
+// newID is a remembered browser's id: 16 lowercase hex characters. It is
+// typed on the command line (`serve browsers forget <id>`), so it must never
+// begin with "-", which base64url ids did about one time in 64. It is not a
+// secret: the cookie's secret is.
+func newID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 func secret() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
@@ -159,7 +169,7 @@ func update(path string, now time.Time, fn func(*file) (bool, error)) error {
 // Remember records a browser for lifetime from now and returns its id and
 // the secret for its cookie.
 func Remember(path, label string, now time.Time, lifetime time.Duration) (id, sec string, err error) {
-	id, sec = secret()[:16], secret()
+	id, sec = newID(), secret()
 	err = update(path, now, func(f *file) (bool, error) {
 		if len(f.Browsers) >= maxBrowsers {
 			sort.Slice(f.Browsers, func(i, j int) bool { return f.Browsers[i].LastUsed.Before(f.Browsers[j].LastUsed) })
