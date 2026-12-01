@@ -132,7 +132,7 @@ authama export schedule remove prd-hosts --format json
 authama export schedule uninstall
 ```
 
-`install` registers one daily job (10:00) with this system's scheduler, launchd, systemd (else cron) or
+`install` registers one daily job (10:00) with this system's scheduler, launchd, systemd (else cron, also when systemd has no user session) or
 schtasks, running `authama export schedule run --quiet`; it is refused in dev mode. `run` writes every
 schedule and reports any that fails (a deleted selection, say) while the rest still write. Schedules live in
 `<state home>/exports/schedules.json` and are yours alone, since a folder is a path on this machine. A

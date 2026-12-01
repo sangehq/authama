@@ -206,3 +206,89 @@ func TestPSQuoteDoublesTypographicQuotes(t *testing.T) {
 		}
 	}
 }
+
+// stubOnPath puts a logging stub for each name on a fresh PATH and returns
+// each stub's argv log, without forcing notifykit's backend.
+func stubOnPath(t *testing.T, names ...string) map[string]string {
+	t.Helper()
+	dir := t.TempDir()
+	logs := map[string]string{}
+	for _, name := range names {
+		log := filepath.Join(dir, name+".argv")
+		script := "#!/bin/sh\nfor a in \"$@\"; do printf '[%s]\\n' \"$a\" >> " + log + "; done\n"
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		logs[name] = log
+	}
+	t.Setenv("PATH", dir)
+	return logs
+}
+
+func ran(log string) bool { _, err := os.Stat(log); return err == nil }
+
+// The fallback runs only when notifykit cannot be configured, and it used to
+// skip every switch notifykit honours: under go test it put real banners on
+// the screen. It now stays silent there, as Notify does.
+func TestTheFallbackIsSilentUnderGoTest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stubs are shell scripts")
+	}
+	logs := stubOnPath(t, "terminal-notifier", "osascript", "notify-send")
+	t.Setenv("NOTIFYKIT_DESKTOP", "")
+	t.Setenv("AUTHAMA_NOTIFY_DESKTOP", "")
+	t.Setenv("CI", "")
+	if legacyNotify("title", "message") {
+		t.Error("the fallback delivered under go test")
+	}
+	for name, log := range logs {
+		if ran(log) {
+			t.Errorf("the fallback ran %s under go test", name)
+		}
+	}
+}
+
+// The owner ruled out third-party notifiers (2026-11-08): on macOS the
+// fallback goes to osascript even when terminal-notifier is installed.
+func TestTheFallbackNeverCallsTerminalNotifier(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("terminal-notifier was a macOS branch")
+	}
+	logs := stubOnPath(t, "terminal-notifier", "osascript")
+	t.Setenv("NOTIFYKIT_DESKTOP", "1")
+	if !legacyNotify("authama", "a key is due") {
+		t.Fatal("with delivery forced, the fallback should report it delivered")
+	}
+	if ran(logs["terminal-notifier"]) {
+		t.Error("the fallback called terminal-notifier")
+	}
+	if !ran(logs["osascript"]) {
+		t.Error("the fallback did not use osascript")
+	}
+}
+
+func TestTheFallbackFollowsNotifykitsSwitches(t *testing.T) {
+	cases := []struct {
+		name      string
+		env       map[string]string
+		underTest bool
+		want      bool
+	}{
+		{"a plain run", nil, false, true},
+		{"under go test", nil, true, false},
+		{"in CI", map[string]string{"CI": "true"}, false, false},
+		{"CI=false", map[string]string{"CI": "false"}, false, true},
+		{"notifications off", map[string]string{"AUTHAMA_NOTIFICATIONS": "off"}, false, false},
+		{"authama's switch off", map[string]string{"AUTHAMA_NOTIFY_DESKTOP": "0"}, false, false},
+		{"notifykit's switch off", map[string]string{"NOTIFYKIT_DESKTOP": "off"}, false, false},
+		{"forced under go test", map[string]string{"NOTIFYKIT_DESKTOP": "1"}, true, true},
+		{"forced in CI", map[string]string{"AUTHAMA_NOTIFY_DESKTOP": "yes", "CI": "1"}, false, true},
+		{"off beats forced", map[string]string{"AUTHAMA_NOTIFICATIONS": "no", "NOTIFYKIT_DESKTOP": "1"}, true, false},
+	}
+	for _, c := range cases {
+		get := func(k string) string { return c.env[k] }
+		if got := legacyAllowed(get, c.underTest); got != c.want {
+			t.Errorf("%s: legacyAllowed = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

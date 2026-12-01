@@ -218,3 +218,30 @@ func TestAnUnwritableLogDoesNotFailTheCaller(t *testing.T) {
 	Audit(filepath.Join(blocked, "log", "audit.log"), "reconcile",
 		Field{Key: "profile", Value: "work"})
 }
+
+// A record that cannot be written (a full disk, a wrong permission, a file
+// where the log's directory should be) is no longer dropped in silence: the
+// sink is told why, and is where it gets reported (review F6). A record that
+// is written carries no error.
+func TestAFailedWriteReachesTheSinkWithItsError(t *testing.T) {
+	var got []Event
+	prev := SetSink(func(e Event) { got = append(got, e) })
+	t.Cleanup(func() { SetSink(prev) })
+
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "state")
+	if err := os.WriteFile(blocker, []byte("a file, not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	Audit(filepath.Join(blocker, "log", "audit.log"), "token.write")
+	Audit(filepath.Join(dir, "ok", "audit.log"), "token.write")
+	if len(got) != 2 {
+		t.Fatalf("sink saw %d events, want 2", len(got))
+	}
+	if got[0].Err == nil {
+		t.Error("an unwritable audit log reached the sink with no error")
+	}
+	if got[1].Err != nil {
+		t.Errorf("a written record carried an error: %v", got[1].Err)
+	}
+}

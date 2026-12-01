@@ -141,3 +141,26 @@ func TestADeletedOwnerConfigKeepsThePINGateUp(t *testing.T) {
 		t.Errorf("the refusal does not name the way out:\n%.400s", body)
 	}
 }
+
+// Browsers drop tabs and line breaks from a URL before reading it, so a next
+// of "/\t/evil.example" would arrive as "//evil.example": another host. With
+// no PIN set /unlock redirects at once, so this needed no PIN at all
+// (review F4). Every such next is replaced by "/".
+func TestUnlockNeverRedirectsThroughAControlCharacter(t *testing.T) {
+	s, _, _ := newTestServer(t)
+	c := signIn(t, s)
+	for _, next := range []string{"/\t/evil.example", "/\n/evil.example", "/\r\n/evil.example", "/keys\x00"} {
+		rec := c.get("/unlock?next=" + url.QueryEscape(next))
+		if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || loc != "/" {
+			t.Errorf("next %q: %d Location %q, want 303 to /", next, rec.Code, loc)
+		}
+	}
+	if rec := c.get("/unlock?next=" + url.QueryEscape("/keys")); rec.Header().Get("Location") != "/keys" {
+		t.Errorf("a plain local next was not kept: %q", rec.Header().Get("Location"))
+	}
+	for _, c := range []string{"/\t/evil.example", "/\n/evil.example", "/hosts\t"} {
+		if localPath.MatchString(c) || isLocalURL(c) {
+			t.Errorf("%q counts as a local path", c)
+		}
+	}
+}

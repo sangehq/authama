@@ -1,7 +1,10 @@
 package web
 
 import (
+	"context"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,5 +36,37 @@ func TestATokenHoldsOnlyALimitedNumberOfEventStreams(t *testing.T) {
 	s.streams.release("ci")
 	if !s.streams.acquire("ci") {
 		t.Error("a released place was not given back")
+	}
+}
+
+// A stream is let in once, but it lives for as long as the client keeps it:
+// revoking a token (review F1) must also end the streams it already holds
+// open, rather than leave them receiving every event.
+func TestRevokingATokenEndsItsOpenStream(t *testing.T) {
+	s, p := apiServerFor(t, true)
+	secret, _, err := apitokens.Create(p, "ci", 0, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := StreamEvery
+	StreamEvery = 10 * time.Millisecond
+	t.Cleanup(func() { StreamEvery = old })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		done <- apiGet(s, "/api/v1/events/stream", secret, func(r *http.Request) { *r = *r.WithContext(ctx) })
+	}()
+	time.Sleep(50 * time.Millisecond)
+	if err := apitokens.Revoke(p, "ci"); err != nil {
+		t.Fatal(err)
+	}
+	rec := <-done
+	if ctx.Err() != nil {
+		t.Fatal("the stream outlived its revoked token until the client gave up")
+	}
+	if !strings.Contains(rec.Body.String(), "event: token_invalid") {
+		t.Errorf("the stream ended without saying why:\n%s", rec.Body.String())
 	}
 }

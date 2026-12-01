@@ -58,15 +58,12 @@ func (l *failLimiter) fail(host string, now time.Time) {
 	l.all.n++
 }
 
-// blocked returns how long host must wait, or 0 when it may try.
+// blocked returns how long host must wait, or 0 when it may try. It is only
+// the per-address window: the ceiling over every address is ceiling, which
+// refuses bad tokens only, so one caller cannot lock everyone out (review F5).
 func (l *failLimiter) blocked(host string, now time.Time) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.all.n >= apiFailAll {
-		if left := l.all.start.Add(apiFailWindow).Sub(now); left > 0 {
-			return left
-		}
-	}
 	w := l.byHost[host]
 	if w == nil || w.n < apiFailLimit {
 		return 0
@@ -75,6 +72,20 @@ func (l *failLimiter) blocked(host string, now time.Time) time.Duration {
 		return left
 	}
 	delete(l.byHost, host)
+	return 0
+}
+
+// ceiling returns how long a bad token is refused while every address
+// together has sent apiFailAll of them in a window, or 0. A valid token is
+// never held back by it.
+func (l *failLimiter) ceiling(now time.Time) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.all.n >= apiFailAll {
+		if left := l.all.start.Add(apiFailWindow).Sub(now); left > 0 {
+			return left
+		}
+	}
 	return 0
 }
 

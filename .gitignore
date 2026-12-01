@@ -76,3 +76,6 @@ build/dist/
 
 # Local Playwright MCP captures (agent/browser sessions). Not part of the product.
 .playwright-mcp/
+
+# Session audit reports written at the repo root. Local notes, not part of the product.
+/AUDIT.md

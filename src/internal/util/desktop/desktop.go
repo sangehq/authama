@@ -7,9 +7,11 @@ package desktop
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+	"testing"
 	"time"
 
 	notifykit "github.com/simtabi/go-notifykit/src"
@@ -40,11 +42,16 @@ func NewNotifier() (*notifykit.Notifier, error) {
 		AppName:     brand.Command,
 		AppID:       AppID,
 		Icon:        IconPNG(),
-		EnvPrefix:   "AUTHAMA",
+		EnvPrefix:   envPrefix,
 		Disabled:    off(envnames.Get(nil, envnames.Notifications)),
 		MinInterval: 30 * time.Second,
 	})
 }
+
+// envPrefix is the prefix go-notifykit builds its per-program switches from
+// (envPrefix+"_NOTIFY_DESKTOP"), shared with legacyAllowed so the fallback
+// reads exactly the switch the notifier does.
+const envPrefix = "AUTHAMA"
 
 func off(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
@@ -78,15 +85,20 @@ func notification(title, message string) notifykit.Notification {
 // fallback for a notifier that cannot be configured. Its banners on macOS say
 // "Script Editor".
 //
+// It keeps go-notifykit's switches (legacyAllowed), so a notifier that cannot
+// be configured never puts a banner on the screen under go test, in CI, or
+// with notifications off. It never calls terminal-notifier, a third-party
+// tool: the owner ruled that out on 2026-11-08, and go-notifykit dropped it
+// the same day (simtabi/go-notifykit#4).
+//
 // Deprecated: superseded by NewNotifier. Removable once a release has shipped
 // with go-notifykit and no fallback has been reported, no earlier than 0.2.0.
 func legacyNotify(title, message string) bool {
+	if !legacyAllowed(os.Getenv, testing.Testing()) {
+		return false
+	}
 	switch runtime.GOOS {
 	case "darwin":
-		if has("terminal-notifier") {
-			_ = exec.Command("terminal-notifier", "-title", title, "-message", message).Run()
-			return true
-		}
 		if has("osascript") {
 			script := "display notification " + appleQuote(message) + " with title " + appleQuote(title)
 			_ = exec.Command("osascript", "-e", script).Run()
@@ -114,6 +126,34 @@ func legacyNotify(title, message string) bool {
 	default:
 		return false
 	}
+}
+
+// legacyAllowed reports whether legacyNotify may post, by the rules
+// go-notifykit's Enabled applies: AUTHAMA_NOTIFICATIONS=off, then the
+// <envPrefix>_NOTIFY_DESKTOP and NOTIFYKIT_DESKTOP switches (either way), then off
+// under go test and in CI.
+func legacyAllowed(getenv envnames.Getenv, underTest bool) bool {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	if off(envnames.Get(getenv, envnames.Notifications)) {
+		return false
+	}
+	for _, name := range []string{envPrefix + "_NOTIFY_DESKTOP", "NOTIFYKIT_DESKTOP"} {
+		switch strings.ToLower(strings.TrimSpace(getenv(name))) {
+		case "0", "false", "no", "off":
+			return false
+		case "1", "true", "yes", "on":
+			return true
+		}
+	}
+	if underTest {
+		return false
+	}
+	if ci := strings.TrimSpace(getenv("CI")); ci != "" && !strings.EqualFold(ci, "false") && ci != "0" {
+		return false
+	}
+	return true
 }
 
 func has(name string) bool { _, err := exec.LookPath(name); return err == nil }

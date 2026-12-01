@@ -412,6 +412,11 @@ func (c *Config) SetEntry(target, host string, fields [][2]string) {
 
 // ParseEnvFile reads VAR=value lines, as --source did: blank lines and
 // comments are skipped and one layer of quotes is stripped.
+//
+// Deprecated: it keeps a trailing "# comment" as part of the value, unlike
+// the parser that loads <config home>/.env. Use settings.ParseDotenv, which
+// both former callers now do. No callers remain; removable no earlier than
+// 0.2.0.
 func ParseEnvFile(text string) [][2]string {
 	var out [][2]string
 	for _, line := range pySplitLines(text) {

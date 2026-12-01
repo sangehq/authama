@@ -91,9 +91,10 @@ func TestStopAllFindsEveryAuthamaWebUI(t *testing.T) {
 // The handoff is read once and cleared, so no child of the new server
 // inherits the token.
 func TestTheHandoffIsReadOnceAndCleared(t *testing.T) {
-	t.Setenv(envnames.ServeHandoff, `{"token":"tok","port":7822,"record":true,"addr":"127.0.0.1:7822","instance":"aaaa"}`)
+	printed := testcred.Secret("printed")
+	t.Setenv(envnames.ServeHandoff, inlineHandoff(t, serveHandoff{Token: printed, Port: 7822, Record: true, Addr: "127.0.0.1:7822", Instance: "aaaa"}))
 	h := takeHandoff()
-	if h == nil || h.Token != "tok" || h.Port != 7822 || !h.Record {
+	if h == nil || h.Token != printed || h.Port != 7822 || !h.Record {
 		t.Fatalf("handoff = %+v", h)
 	}
 	if _, ok := os.LookupEnv(envnames.ServeHandoff); ok {
@@ -138,13 +139,18 @@ func TestARestartMintsAFreshSignInToken(t *testing.T) {
 // The handoff this build writes, with no token since R-SEC-05, is taken by
 // the next server; without this a restart quietly started from scratch.
 func TestTheHandoffThisBuildWritesIsTaken(t *testing.T) {
-	b, err := json.Marshal(serveHandoff{Control: "control-key", Port: 7822, Record: true, Addr: "127.0.0.1:7822", Instance: "aaaa"})
+	// This build hands over through a file (handoffEnv); the inline form is
+	// an older build's and carries no control key (TestAnInlineHandoffCarriesNoSecrets).
+	t.Setenv("TMPDIR", t.TempDir())
+	control := testcred.Secret("control")
+	entry, err := handoffEnv(serveHandoff{Control: control, Port: 7822, Record: true, Addr: "127.0.0.1:7822", Instance: "aaaa"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(envnames.ServeHandoff, string(b))
+	_, value, _ := strings.Cut(entry, "=")
+	t.Setenv(envnames.ServeHandoff, value)
 	h := takeHandoff()
-	if h == nil || h.Control != "control-key" || h.Port != 7822 {
+	if h == nil || h.Control != control || h.Port != 7822 {
 		t.Fatalf("handoff written without a token was not taken: %+v", h)
 	}
 }
@@ -272,4 +278,34 @@ func TestTheHandoffNamesOnlyItsOwnFile(t *testing.T) {
 	if h := takeHandoff(); h == nil || h.Control != "c" {
 		t.Errorf("the handoff this build writes was not taken: %+v", h)
 	}
+}
+
+// The inline form, written by builds before the file handoff, skips the file
+// check, so it must not carry secrets into the new server (review F8): its
+// sessions, links and control key are dropped, and what it says about where
+// the old server listened is kept.
+func TestAnInlineHandoffCarriesNoSecrets(t *testing.T) {
+	t.Setenv(envnames.ServeHandoff, inlineHandoff(t, serveHandoff{
+		Token: testcred.Secret("printed"), Control: testcred.Secret("control"),
+		Port: 7822, Addr: "127.0.0.1:7822", Instance: "aaaa",
+		Sessions: []web.SessionState{{}}, Links: []web.LinkState{{}},
+	}))
+	h := takeHandoff()
+	if h == nil || h.Port != 7822 || h.Addr != "127.0.0.1:7822" {
+		t.Fatalf("handoff = %+v", h)
+	}
+	if h.Control != "" || len(h.Sessions) != 0 || len(h.Links) != 0 {
+		t.Errorf("an inline handoff kept its secrets: control %q, %d sessions, %d links", h.Control, len(h.Sessions), len(h.Links))
+	}
+}
+
+// inlineHandoff is h as the JSON itself, the form older builds put in the
+// variable.
+func inlineHandoff(t *testing.T, h serveHandoff) string {
+	t.Helper()
+	b, err := json.Marshal(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

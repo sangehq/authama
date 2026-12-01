@@ -52,7 +52,7 @@ Every route is `GET` (or `HEAD`) and answers JSON.
 | `/api/v1/history` | operations, newest first; filters `since`, `until`, `command`, `source`, `host`, `profile`, `key`, `limit` (up to 500) |
 | `/api/v1/history/{op}` | one operation by its id or its first 8 characters |
 | `/api/v1/events` | a page of the [event feed](#the-event-feed) after `after`; `limit` (up to 500) and `type` (comma-separated prefixes) |
-| `/api/v1/events/stream` | the feed as server-sent events, from `after`, `Last-Event-ID` or now |
+| `/api/v1/events/stream` | the feed as server-sent events, from `after`, `Last-Event-ID` or now; it ends with a `token_invalid` event once its token is revoked or expires |
 | `/api/v1/doctor` | doctor's report: `ok`, the text, and the details |
 
 An error is `{"error": {"code": "...", "message": "..."}}` with a matching status.

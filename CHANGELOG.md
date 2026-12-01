@@ -36,6 +36,55 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **API requests and remembered-browser sessions no longer read a file each time.** Every API call
+  read and parsed the token file, and every request from a remembered browser read `browsers.json`.
+  Both now keep the parsed file until it changes, which a stat detects, so a revoke or a forgotten
+  browser still takes effect on the next request.
+- **A job keeps only its last 5,000 lines of output.** A looping job or a very large bulk run grew
+  the web server's memory without bound. Older lines are let go, the job's page says how many, and
+  its live stream skips them rather than sending lines out of order.
+- **A record that cannot reach `audit.log` is reported.** A full disk, a wrong permission or a
+  file where the log's folder should be dropped records such as `token.write` with no word. The
+  failure is now logged to `authama.log` each time and printed on stderr once per run.
+- **Importing keys checks every profile directory for a link, and refuses one outside `~/.ssh`.**
+  The guard skipped any path whose relative form began with `..`, so a directory named like `..x`
+  that is a link was written through, and a destination outside `~/.ssh` was never checked.
+- **The shell startup file's backup is written atomically and never through a link.** `token alias`
+  opened `<file>.authama.bak` with `O_TRUNC`, following a symlink there and keeping an older backup's
+  mode; it now writes a temp file with the startup file's mode and renames it into place.
+- **A key overwrite that fails part-way puts the old pair back.** The old pair was archived to
+  `old/` before the new one moved in, so a failed move left the profile with no key. Archiving a
+  half pair is undone the same way.
+- **An inline `AUTHAMA_SERVE_HANDOFF` no longer hands secrets to a restarted server.** The
+  inline JSON form, written by builds before the file handoff, skipped the file check, so anything
+  that could set the variable could give the new server sessions, sign-in links and a control key.
+  It is still read, but only for where the old server listened: after restarting from such an older
+  build, open pages sign in again.
+- **`serve --token-file` writes the sign-in address privately, and never through a link.** It
+  wrote into an existing file before setting it to 0600, and followed a symlink at the path; it
+  now writes a 0600 temp file and renames it into place.
+- **A flood of bad API tokens no longer locks out valid ones.** Once 300 bad tokens a minute
+  arrived from all addresses together, every request was refused before its token was read, so
+  one client could keep every legitimate one out. The ceiling now refuses bad tokens only; the
+  per-address window is unchanged.
+- **The sign-in and unlock redirects refuse a path with a control character.** Browsers drop tabs
+  and line breaks from a URL, so `next=/%09/evil.example` arrived as `//evil.example`, another
+  host; with no PIN set, `/unlock` redirected there at once. Such a `next` now goes to `/`.
+- **Scheduling a job on Linux falls back to cron when systemd has no user session.** With
+  `systemctl` installed but no user manager running (containers, WSL, a plain SSH session),
+  enabling the timer failed and the install stopped, even with `crontab` available.
+- **A `NAME=   # note` line in a `.env` file is an empty value everywhere.** The checklist and
+  `token apply --source` read token files with a second parser that kept the trailing comment, so
+  the checklist called an unset token set and `--source` could pass `# note` on as the secret.
+  Both now use the parser that loads `<config home>/.env`.
+- **Revoking an API token ends the event streams it holds open.** The token was checked only
+  when `/api/v1/events/stream` opened, so a revoked or expired token kept receiving every event
+  for as long as the client stayed connected. Each tick now checks it again, and the stream ends
+  with a `token_invalid` event.
+- **The fallback notifier no longer reaches the screen under tests or in CI, and never uses
+  `terminal-notifier`.** It runs only when go-notifykit cannot be set up, and it ignored
+  `AUTHAMA_NOTIFICATIONS=off`, `AUTHAMA_NOTIFY_DESKTOP`, `NOTIFYKIT_DESKTOP`, `go test` and `CI`.
+  It now follows the same switches as go-notifykit, and on macOS it goes straight to `osascript`.
 - **A refused `history reset` no longer lists moves it does not make.** With a wrong `--confirm` word,
   or no terminal to ask on, it printed each `move ... -> ...` and then refused; it now refuses first.
 - **An unreadable `~/.ssh/config` or `known_hosts` is no longer overwritten.** A config that

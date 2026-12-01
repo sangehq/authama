@@ -1,6 +1,7 @@
 package tokensvc
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/sangehq/authama/src/internal/core/tokens"
+	"github.com/sangehq/authama/src/internal/services/settings"
 	"github.com/sangehq/authama/src/internal/util/envnames"
 	"github.com/sangehq/authama/src/internal/util/fs"
 	"github.com/sangehq/authama/src/internal/util/log"
@@ -198,10 +200,13 @@ func (e *Env) LoadEnvFile(path string) error {
 	if err != nil {
 		return fmt.Errorf("--source file not found: %s", e.abs(path))
 	}
+	// The same parser that loads <config home>/.env, so "KEY=   # note" is
+	// an empty value here too, not the secret "# note".
 	extra := map[string]string{}
-	for _, kv := range tokens.ParseEnvFile(string(b)) {
-		if _, set := extra[kv[0]]; !set {
-			extra[kv[0]] = kv[1]
+	pairs, _ := settings.ParseDotenv(bytes.NewReader(b))
+	for _, kv := range pairs {
+		if _, set := extra[kv.Key]; !set {
+			extra[kv.Key] = kv.Value
 		}
 	}
 	prev := e.lookup

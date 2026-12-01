@@ -73,6 +73,26 @@ func List(p paths.Paths) ([]Token, error) {
 	return out, nil
 }
 
+// checked caches the token list Check reads on every API request; it is read
+// again as soon as the file changes, so a revoke takes effect on the next
+// request. Only Check uses it, and only to read.
+var checked fs.FileCache[[]Token]
+
+// checkList is List through checked.
+func checkList(p paths.Paths) ([]Token, error) {
+	toks, err := checked.Load(File(p), func(b []byte) ([]Token, error) {
+		var out []Token
+		if err := json.Unmarshal(b, &out); err != nil {
+			return nil, fmt.Errorf("%s: %w", File(p), err)
+		}
+		return out, nil
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return toks, err
+}
+
 // lockStore holds api-tokens.json for one read-modify-write. Create, Revoke
 // and Check's LastUsed write each take it and read the file again under it,
 // so none of them writes back a list read before another's change: without
@@ -158,7 +178,7 @@ func Check(p paths.Paths, secret, scope string, now time.Time) (Token, bool) {
 	if !strings.HasPrefix(secret, Prefix) {
 		return Token{}, false
 	}
-	toks, err := List(p)
+	toks, err := checkList(p)
 	if err != nil {
 		return Token{}, false
 	}

@@ -386,11 +386,17 @@ func (s *Server) originAllowed(r *http.Request) bool {
 // only place the sign-in redirect may go. A path starting "//" or "/\\" is
 // read by a browser as another host, so /?token= on such a path would send
 // the freshly signed-in browser away.
+// A control character anywhere is refused too: browsers drop tabs and line
+// breaks from a URL before reading it, so "/\t/evil.example" arrives as
+// "//evil.example" (review F4).
 // localPath is isLocalURL as a pattern: "/" alone, or "/" followed by anything
-// but a second "/" or a backslash.
-var localPath = regexp.MustCompile(`^/(?:$|[^/\\])`)
+// but a second "/" or a backslash, with no control character anywhere.
+var localPath = regexp.MustCompile(`^/(?:$|[^/\\\x00-\x1f\x7f][^\x00-\x1f\x7f]*$)`)
 
 func isLocalURL(target string) bool {
+	if strings.ContainsFunc(target, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return false
+	}
 	return strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "//") && !strings.HasPrefix(target, "/\\")
 }
 

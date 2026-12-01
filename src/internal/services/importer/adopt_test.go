@@ -284,3 +284,34 @@ func TestAdoptRefusesASymlinkedProfileDirectory(t *testing.T) {
 		t.Errorf("Adopted=%d Skipped=%v, want the refusal reported", res.Adopted, res.Skipped)
 	}
 }
+
+// The symlink guard took any relative path starting ".." as outside the tree
+// and checked nothing, so a profile directory named like "..x" that is a link
+// was written through, and a key root outside ~/.ssh skipped the check
+// entirely (review F11). Now only a path that really climbs out is outside,
+// and adoptKey refuses those outright.
+func TestTheLinkGuardWalksDotNamesAndRefusesOutside(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	base := t.TempDir()
+	target := t.TempDir()
+	dotted := filepath.Join(base, "..x")
+	if err := os.Symlink(target, dotted); err != nil {
+		t.Fatal(err)
+	}
+	if got := linkUnder(base, filepath.Join(dotted, "work")); got != dotted {
+		t.Errorf("linkUnder through %q = %q, want it reported", dotted, got)
+	}
+	for dir, want := range map[string]bool{
+		filepath.Join(base, "..x", "work"):     false,
+		filepath.Join(base, "profiles"):        false,
+		filepath.Join(base, "..", "elsewhere"): true,
+		filepath.Dir(base):                     true,
+		target:                                 true,
+	} {
+		if got := outside(base, dir); got != want {
+			t.Errorf("outside(%q) = %v, want %v", dir, got, want)
+		}
+	}
+}

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/sangehq/authama/src/internal/services/mutation"
+	"github.com/sangehq/authama/src/internal/util/testcred"
 )
 
 // blockingListener stands in for a bound socket: Accept blocks until Close,
@@ -276,5 +277,36 @@ func TestServeFollowsTheWebSettings(t *testing.T) {
 				t.Fatalf("%s=%s was accepted:\n%s", env, val, out)
 			}
 		})
+	}
+}
+
+// The sign-in address is a credential. Written through a symlink, it would
+// land in whatever file the link names (review F7); the link is replaced by a
+// private file instead, and the file it pointed at is left alone.
+func TestTheTokenFileReplacesALinkRatherThanFollowingIt(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	dir := t.TempDir()
+	elsewhere := filepath.Join(dir, "elsewhere.txt")
+	if err := os.WriteFile(elsewhere, []byte("left alone\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "serve.url")
+	if err := os.Symlink(elsewhere, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeTokenFile(path, "http://127.0.0.1:7822/?token="+testcred.Secret("signin")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(elsewhere); string(b) != "left alone\n" {
+		t.Errorf("the link's target was written: %q", b)
+	}
+	fi, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm() != 0o600 {
+		t.Errorf("token file is %v, want a regular 0600 file", fi.Mode())
 	}
 }

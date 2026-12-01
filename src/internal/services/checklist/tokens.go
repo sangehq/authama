@@ -1,11 +1,13 @@
 package checklist
 
 import (
+	"bytes"
 	"os"
 	"sort"
 	"strings"
 
 	"github.com/sangehq/authama/src/internal/core/tokens"
+	"github.com/sangehq/authama/src/internal/services/settings"
 	"github.com/sangehq/authama/src/internal/services/tokensvc"
 )
 
@@ -77,9 +79,12 @@ func (s *Service) tokenChecklists(st store) []Checklist {
 	}
 	dotenv := map[string]bool{}
 	if b, err := os.ReadFile(s.P.EnvFile()); err == nil {
-		for _, kv := range tokens.ParseEnvFile(string(b)) {
-			if kv[1] != "" {
-				dotenv[kv[0]] = true
+		// Read it as the process loads it (settings.ParseDotenv), so a key
+		// left as "KEY=   # note" in a copied .env-example counts as unset.
+		pairs, _ := settings.ParseDotenv(bytes.NewReader(b))
+		for _, kv := range pairs {
+			if kv.Value != "" {
+				dotenv[kv.Key] = true
 			}
 		}
 	}

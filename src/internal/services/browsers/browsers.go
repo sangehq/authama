@@ -229,10 +229,18 @@ func List(path string, now time.Time) ([]Browser, error) {
 	return out, nil
 }
 
+// known caches the file Known reads on every request from a remembered
+// browser; it is read again as soon as the file changes, so a forgotten
+// browser's session ends on its next request. Only Known uses it, to read.
+var known fs.FileCache[file]
+
 // Known reports whether id is still remembered: a session signed in by a
 // browser ends when the browser is forgotten.
 func Known(path, id string, now time.Time) bool {
-	f, err := load(path)
+	f, err := known.Load(path, func(b []byte) (file, error) {
+		var f file
+		return f, json.Unmarshal(b, &f)
+	})
 	if err != nil {
 		return false
 	}

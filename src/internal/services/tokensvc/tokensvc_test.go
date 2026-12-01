@@ -365,7 +365,7 @@ func TestInventoryReadsLegacyAndSplitNPMAuth(t *testing.T) {
 
 func TestInventoryReadsADockerIdentityToken(t *testing.T) {
 	e, _ := sandbox(t)
-	put(t, e.TargetPath(tokens.Docker, ""), `{"auths": {"reg.example": {"identitytoken": "xyz"}}}`)
+	put(t, e.TargetPath(tokens.Docker, ""), `{"auths": {"reg.example": {"identitytoken": "`+testcred.Secret("identity")+`"}}}`)
 	it := e.Inventory("", false)[0]
 	if it.Host != "reg.example" || !it.SecretPresent {
 		t.Fatalf("%+v", it)
@@ -728,5 +728,52 @@ func TestWriteSecretWritesThroughALink(t *testing.T) {
 	}
 	if _, err := (Env{}).writeSecret(dangling, "machine x"); err == nil {
 		t.Error("a write through a dangling link succeeded")
+	}
+}
+
+// --source reads a file the way <config home>/.env is read (review F2): a
+// "NAME=   # note" line is an empty value, never the secret "# note".
+func TestSourceTakesATrailingCommentAsNoValue(t *testing.T) {
+	e, dir := sandbox(t)
+	f := filepath.Join(dir, ".env")
+	_ = os.WriteFile(f, []byte("GH_TOKEN=        # paste the token here\n"), 0o600)
+	if err := e.LoadEnvFile(f); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.Lookup("GH_TOKEN"); v != "" {
+		t.Errorf("GH_TOKEN = %q, want empty", v)
+	}
+}
+
+// The backup of a startup file is written beside it. A link planted at the
+// backup's path must be replaced, not written through, and an older backup's
+// loose mode must not survive (review F10).
+func TestTheAliasBackupReplacesALinkAndSetsItsMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	e, dir := sandbox(t)
+	rc := filepath.Join(dir, ".zshrc")
+	_ = os.WriteFile(rc, []byte("export EXISTING=1\n"), 0o600)
+	elsewhere := filepath.Join(dir, "elsewhere")
+	_ = os.WriteFile(elsewhere, []byte("left alone\n"), 0o644)
+	if err := os.Symlink(elsewhere, rc+AliasBackupSuffix); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.Profile(rc, false).Install("authama", true); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, elsewhere) != "left alone\n" {
+		t.Errorf("the backup was written through the link: %q", read(t, elsewhere))
+	}
+	fi, err := os.Lstat(rc + AliasBackupSuffix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm() != 0o600 {
+		t.Errorf("backup is %v, want a regular file with the startup file's 0600", fi.Mode())
+	}
+	if read(t, rc+AliasBackupSuffix) != "export EXISTING=1\n" {
+		t.Errorf("backup holds %q", read(t, rc+AliasBackupSuffix))
 	}
 }

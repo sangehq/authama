@@ -3,7 +3,6 @@ package tokensvc
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -102,19 +101,13 @@ func (pr Profile) write(text string, backup bool) ([]string, error) {
 	return warns, fs.WriteTextAtomic(path, text, mode)
 }
 
+// copyFile writes src's bytes to dst through fs.WriteTextAtomic: a link
+// planted at dst is replaced, not written through, and dst ends up with mode
+// whatever mode an older backup had (review F10).
 func copyFile(src, dst string, mode os.FileMode) error {
-	in, err := os.Open(src)
+	b, err := os.ReadFile(src) //nolint:gosec // the user's own startup file
 	if err != nil {
 		return err
 	}
-	defer func() { _ = in.Close() }()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
-	}
-	return out.Close()
+	return fs.WriteTextAtomic(dst, string(b), mode)
 }

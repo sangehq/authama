@@ -314,3 +314,30 @@ func TestNoAgentIsUnknownNotDone(t *testing.T) {
 		t.Fatal("an unknown step counts as done")
 	}
 }
+
+// A copied .env-example leaves "NAME=   # note" lines, which the process loads
+// as empty values. The checklist read them with another parser that kept the
+// comment as the value, and so called an unset token set (review F2).
+func TestACommentedOutEnvLineIsNotASetToken(t *testing.T) {
+	h := fixture(t)
+	const name = "NPM_TOKEN"
+	cfg := filepath.Join(t.TempDir(), "tokens.json")
+	if err := os.WriteFile(cfg, []byte(`{"npm": {"registry.npmjs.org": {"env": "`+name+`"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AUTHAMA_TOKENS_CONFIG", cfg)
+	t.Setenv(name, "")
+	if err := os.MkdirAll(filepath.Dir(h.p.EnvFile()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(h.p.EnvFile(), []byte(name+"=        # the npm token goes here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := New(h.p).Get("token:npm/registry.npmjs.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := step(t, c, "env:"+name); s.State != Todo || !strings.HasPrefix(s.Title, "Set $") {
+		t.Errorf("a commented-out %s reads as set: %+v", name, s)
+	}
+}

@@ -26,6 +26,7 @@ import (
 	"github.com/sangehq/authama/src/internal/services/owner"
 	"github.com/sangehq/authama/src/internal/util/desktop"
 	"github.com/sangehq/authama/src/internal/util/envnames"
+	"github.com/sangehq/authama/src/internal/util/fs"
 	"github.com/sangehq/authama/src/internal/util/paths"
 	"github.com/sangehq/authama/src/internal/util/tz"
 	"github.com/sangehq/authama/src/internal/version"
@@ -472,24 +473,12 @@ func displayHost(host string) string {
 }
 
 // writeTokenFile writes the sign-in address owner-only: it is a credential
-// for as long as the server runs.
+// for as long as the server runs. It goes through a temp file made 0600 and
+// renamed into place, so the address is never in a file another user can
+// read, even for a moment, and a link planted at path is replaced rather than
+// followed (review F7).
 func writeTokenFile(path, url string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintln(f, url); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	// O_CREATE's mode is not applied to a file that already existed.
-	return os.Chmod(path, 0o600)
+	return fs.WriteTextAtomic(path, url+"\n", 0o600)
 }
 
 // browserStart starts the opener detached from this terminal, and waits up to

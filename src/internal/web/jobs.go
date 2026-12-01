@@ -1093,8 +1093,13 @@ func (h jobPages) handleJobEvents(w http.ResponseWriter, r *http.Request) {
 	defer heartbeat.Stop()
 	for {
 		v, changed := j.View()
-		for ; sent < len(v.Lines); sent++ {
-			writeEvent(w, "line", v.Lines[sent])
+		// sent counts lines from the job's start; lines the job let go
+		// (past jobs.MaxLines) are skipped, not resent out of order.
+		if sent < v.Dropped {
+			sent = v.Dropped
+		}
+		for ; sent-v.Dropped < len(v.Lines); sent++ {
+			writeEvent(w, "line", v.Lines[sent-v.Dropped])
 		}
 		if v.Progress != nil {
 			// "done total label": the label is the rest of the line.

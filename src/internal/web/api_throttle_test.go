@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/sangehq/authama/src/internal/services/apitokens"
+	"github.com/sangehq/authama/src/internal/util/testcred"
 )
 
 // A caller that keeps sending bad API tokens is slowed down: after
@@ -74,10 +75,34 @@ func TestTheThrottleCountsAnIPv6BlockAndHasACeiling(t *testing.T) {
 	for i := 0; i < apiFailAll; i++ {
 		l.fail("198.51.100."+string(rune('a'+i%26))+string(rune('a'+i/26)), now)
 	}
-	if l.blocked("203.0.113.9", now) == 0 {
-		t.Fatal("the ceiling did not hold a fresh address back")
+	if l.ceiling(now) == 0 {
+		t.Fatal("the ceiling did not hold bad tokens back")
 	}
-	if l.blocked("203.0.113.9", now.Add(apiFailWindow+time.Second)) != 0 {
+	if l.blocked("203.0.113.9", now) != 0 {
+		t.Fatal("the ceiling held back a fresh address before its token was checked")
+	}
+	if l.ceiling(now.Add(apiFailWindow+time.Second)) != 0 {
 		t.Fatal("the ceiling outlived its window")
+	}
+}
+
+// A flood of bad tokens from many addresses reaches the ceiling, and then
+// bad tokens get 429. A valid token must still get in: otherwise any client
+// can keep every legitimate one out (review F5).
+func TestTheCeilingNeverRefusesAValidToken(t *testing.T) {
+	s, p := apiServerFor(t, true)
+	secret, _, err := apitokens.Create(p, "ci", 0, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for i := 0; i < apiFailAll; i++ {
+		s.apiFails.fail("198.51.100."+string(rune('a'+i%26))+string(rune('a'+i/26)), now)
+	}
+	if rec := apiGet(s, "/api/v1/keys", testcred.Token("ama", "wrong")); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("a bad token past the ceiling = %d, want 429", rec.Code)
+	}
+	if rec := apiGet(s, "/api/v1/keys", secret); rec.Code != http.StatusOK {
+		t.Errorf("a valid token past the ceiling = %d, want 200", rec.Code)
 	}
 }
