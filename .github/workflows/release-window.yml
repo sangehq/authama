@@ -11,6 +11,12 @@ on:
   schedule:
     - cron: "47 12 * * 2"
       timezone: America/New_York
+    # Retries: GitHub delays scheduled runs under load and may drop them (on 2026-12-01 the 12:47
+    # run had not come by 13:00). A later run finds nothing red and does nothing.
+    - cron: "17 13 * * 2"
+      timezone: America/New_York
+    - cron: "17 15 * * 2"
+      timezone: America/New_York
 
 permissions: {}
 
