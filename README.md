@@ -139,6 +139,8 @@ else is in the [documentation index](#documentation).
 - [`bundle`](docs/tools/bundle.md) — encrypted backup and restore.
 - [`setup`](docs/tools/setup.md) — move a setup between machines: a secrets-free document, or everything (keys and token values) passphrase-encrypted; import with a preview and a conflict policy.
 - [`ssh structure`](docs/tools/structure.md) — find keys outside the expected layout and move each into its profile once you approve it; checked by `serve` and, optionally, a background job; the web UI draws the folder as a tree with drag and drop.
+- [`ssh tool`](docs/tools/tools.md) — keys used by tools (git signing, Docker, Ploi, Forge, Ansible), kept in the shared `profiles/tools/<tool>/` folder and still owned by a profile.
+- [`ssh service`](docs/tools/services.md) — how a host is reached (Cloudflare Access, WARP, Tailscale, a bastion, Teleport, AWS SSM, a VPN), and a read-only health check of each.
 - [`history`](docs/tools/history.md) — every change authama has made, filtered by host, profile or key.
 - [`events`](docs/tools/events.md) — every change seen to a file under `~/.ssh`, the config home or a token file, by anyone.
 - [`logs`](docs/tools/logs.md) — authama's own log: commands, web actions, jobs, file changes and sign-ins, redacted; followed, filtered and exported; and the time zone every time is shown in.
