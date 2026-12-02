@@ -838,6 +838,18 @@ targets manage it:
 Each target checks every download against npm's integrity hash, then rewrites the files, the
 licences, `MANIFEST.sha256` and `third-party-notices.md` together.
 
+The set is shared with sange and imprimatur, which vendor the same Tabler, Tabler Icons, Popper
+and Inter versions. sange's `src/internal/web/vendor.md` sets them, and authama and imprimatur
+follow it. Bootstrap is the one difference: sange builds 5.3.9 from source, while `tabler.min.js`
+bundles 5.3.8, which authama and imprimatur pin. So a bump starts in sange. Then edit
+`TABLER_VERSION` here and in imprimatur to match and run `make tabler-vendor` in each. Moving
+authama alone with `make tabler-update` puts it out of step.
+
+The test suite checks this. When the sange and imprimatur checkouts sit beside this one,
+`TestTablerPinsMatchSange` and `TestTablerPinsMatchImprimatur` read their pins from each one's
+`origin/main` and fail on any difference. sange and imprimatur run the same comparison against the
+other two. A missing checkout, as in CI, skips with the reason.
+
 ---
 
 [← Docs index](../../README.md#documentation)
