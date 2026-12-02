@@ -72,6 +72,15 @@ next: `authama ssh rotate <profile/key>` stages it, or `authama ssh keygen <prof
 replaces it at once. The successor has a fingerprint of its own and is not affected by the
 revocation.
 
+Several at once: name more than one key, profile or host alias, or pass `--category <name>` or
+`--all`, and each minted key among them is revoked in turn; one that fails is named and the rest go
+on. The web UI's Keys page does the same from **Revoke** with a picker of keys, profiles and
+categories ([choosing several keys](checklist.md#choosing-several-keys-to-rotate-revoke-or-delete)).
+
+What is left afterwards - a target that could not be reached, a host still pointing at the key, the
+private key on disk, ssh-agent, a backup that holds it - is on the key's
+[checklist](checklist.md): `authama checklist show <profile/key>`.
+
 `key delete`, `host delete` and `profile delete` take `--revoke` too, which revokes the key from the
 targets of what is being deleted first, and reports the same way. Before this release that flag was
 accepted and did nothing.
