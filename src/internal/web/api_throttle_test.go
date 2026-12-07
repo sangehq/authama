@@ -37,6 +37,11 @@ func TestTheAPIThrottlesACallerSendingBadTokens(t *testing.T) {
 	if rec.Header().Get("Retry-After") == "" {
 		t.Error("a throttled answer names no Retry-After")
 	}
+	// A request with no token at all is told to send one, not to wait
+	// (audit 2026-12-07 F-033).
+	if rec := apiGet(s, "/api/v1/keys", "", from("192.0.2.7:4003")); rec.Code != http.StatusUnauthorized {
+		t.Errorf("a tokenless request from the throttled address = %d, want 401", rec.Code)
+	}
 	if rec := apiGet(s, "/api/v1/keys", secret, from("192.0.2.7:4002")); rec.Code != http.StatusOK {
 		t.Errorf("a valid token from the throttled address = %d, want 200", rec.Code)
 	}
