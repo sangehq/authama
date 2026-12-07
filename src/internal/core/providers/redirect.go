@@ -5,7 +5,29 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+
+	"github.com/sangehq/authama/src/internal/core/manifest"
 )
+
+// RiskyIn lists the entries of doc (a providers.json document) that send a
+// token somewhere this build's catalog does not, as risky options to show
+// before doc is laid down, or one entry saying doc does not parse.
+func RiskyIn(doc []byte) []manifest.RiskyOption {
+	var r []manifest.RiskyOption
+	redirects, err := RedirectsIn(doc)
+	if err != nil {
+		r = append(r, manifest.RiskyOption{Where: "providers.json", Key: "providers", Value: "?", Why: "does not parse, so where it sends tokens cannot be shown"})
+	}
+	for _, rd := range redirects {
+		token := rd.TokenEnv
+		if token == "" {
+			token = "its token"
+		}
+		r = append(r, manifest.RiskyOption{Where: "providers.json", Key: rd.Name, Value: rd.Dest,
+			Why: "sends " + token + " to this host, which this build's catalog does not"})
+	}
+	return r
+}
 
 // Redirect is an entry of a providers.json that would send a token somewhere
 // this build's own catalog would not: it differs from the built-in entry of
