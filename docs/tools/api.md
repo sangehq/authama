@@ -165,8 +165,9 @@ ask for permission again ([expiry](expiry.md#how-a-notification-is-shown)).
   cannot use your signed-in session to call it, and the web UI's pages never accept an API token. The
   sign-in link's token is not an API token either.
 - **Bad tokens are throttled.** After 10 requests with a bad token from one address within a minute,
-  that address is answered `429 too_many_failures` with `Retry-After`, valid token or not, until the
-  minute passes.
+  that address's bad tokens are answered `429 too_many_failures` with `Retry-After` until the minute
+  passes. A valid token from the same address still gets in, so behind a proxy, where every caller
+  shares one address, one caller's bad tokens do not lock out the rest.
 - **Programs, not pages.** A request carrying an `Origin` header (which browsers send) is refused, even
   with a good token.
 - **The same host check** as the web UI: only `127.0.0.1`, `localhost`, `::1` and any `--allow-host`,

@@ -43,6 +43,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **One caller's bad API tokens no longer lock out valid ones from the same address.** After 10 bad tokens from an address, every request from it was refused for a minute, valid token or not; behind the proxy the API docs prescribe, every caller shares that address. Now only bad tokens are refused; valid ones get in.
+
 - **`token alias install` and `remove` edit a linked shell startup file through its link.** When `~/.zshrc` (or the file `--file` names) was a link to a dotfiles copy, they replaced the link with a regular file, so the dotfiles copy silently stopped changing. They now write the file the link points at, keep the backup beside the link, and refuse a link to nothing, as the credential-file writers already did.
 
 - **`ssh service remove` takes `-y`.** Its docs showed `[-y]`, but it accepted only `--yes`, the one `--yes` of 53 without the shorthand.
