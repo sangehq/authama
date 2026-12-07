@@ -10,9 +10,12 @@ import (
 )
 
 // A caller that keeps sending bad API tokens is slowed down: after
-// apiFailLimit failures within apiFailWindow its requests are answered 429,
-// valid token or not, until the window passes (R-SEC-19). Other callers are
-// unaffected.
+// apiFailLimit failures within apiFailWindow its bad tokens are answered 429
+// until the window passes (R-SEC-19). A valid token from the same address
+// still gets in: behind the TLS proxy docs/tools/api.md prescribes, every
+// caller shares one address, so refusing valid tokens let one bad caller lock
+// out all of them (audit 2026-12-07 F-006). Tokens carry 32 random bytes, so
+// a valid answer is no guessing oracle. Other callers are unaffected.
 func TestTheAPIThrottlesACallerSendingBadTokens(t *testing.T) {
 	s, p := apiServerFor(t, true)
 	secret, _, err := apitokens.Create(p, "ci", 0, time.Now())
@@ -27,12 +30,15 @@ func TestTheAPIThrottlesACallerSendingBadTokens(t *testing.T) {
 			t.Fatalf("bad token %d = %d, want 401", i+1, rec.Code)
 		}
 	}
-	rec := apiGet(s, "/api/v1/keys", secret, from("192.0.2.7:4001"))
+	rec := apiGet(s, "/api/v1/keys", "ama_wrong", from("192.0.2.7:4001"))
 	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("after %d failures = %d, want 429", apiFailLimit, rec.Code)
+		t.Fatalf("a bad token after %d failures = %d, want 429", apiFailLimit, rec.Code)
 	}
 	if rec.Header().Get("Retry-After") == "" {
 		t.Error("a throttled answer names no Retry-After")
+	}
+	if rec := apiGet(s, "/api/v1/keys", secret, from("192.0.2.7:4002")); rec.Code != http.StatusOK {
+		t.Errorf("a valid token from the throttled address = %d, want 200", rec.Code)
 	}
 	if rec := apiGet(s, "/api/v1/keys", secret, from("192.0.2.8:4000")); rec.Code != http.StatusOK {
 		t.Errorf("another caller was throttled too: %d", rec.Code)
