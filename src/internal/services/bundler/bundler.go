@@ -272,12 +272,21 @@ func (b *Bundler) writeTarGz(w io.Writer) ([]string, error) {
 	profiles := filepath.Join(b.sshDir, b.keyRoot)
 	if fi, err := os.Stat(profiles); err == nil && fi.IsDir() {
 		var paths []string
-		_ = filepath.WalkDir(profiles, func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
+		// A folder or file that cannot be read fails the bundle: leaving it
+		// out would write a bundle, perhaps the only copy, without those keys
+		// and say nothing (audit 2026-12-07 A3).
+		if err := filepath.WalkDir(profiles, func(p string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() {
 				paths = append(paths, p)
 			}
 			return nil
-		})
+		}); err != nil {
+			closeAll(tw, gz)
+			return nil, fmt.Errorf("reading the key folders: %w", err)
+		}
 		sort.Strings(paths)
 		for _, p := range paths {
 			under, _ := filepath.Rel(profiles, p)

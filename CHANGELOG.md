@@ -62,6 +62,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`ssh bundle` fails on a key folder it cannot read.** It left an unreadable folder under
+  `~/.ssh/profiles` out of the bundle and said nothing, so a bundle that may be the only copy of your
+  keys could be missing some. It now stops, names the folder, and writes no bundle.
 - **A setup import that fails writing its config files puts back what it wrote.** If writing one of the files it merges (the manifest, `providers.json`, `tokens.json` or `authama.json`) failed (a full disk, a file it may not replace), the ones written before it stayed replaced, leaving the config half old and half new; they are now restored, and a file the import created is removed. An import also stops when it cannot read whether one of those files exists. The later steps (the inventory and the `.env`) are unchanged.
 
 - **One caller's bad API tokens no longer lock out valid ones from the same address.** After 10 bad tokens from an address, every request from it was refused for a minute, valid token or not; behind the proxy the API docs prescribe, every caller shares that address. Now only bad tokens are refused; valid ones get in, and a request from that address with no token at all is answered 401 rather than 429.
