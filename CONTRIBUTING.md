@@ -42,7 +42,7 @@ while developing, or use `--dev-root` to sandbox `~/.ssh` as well.
 make gates               # ci and lint-all, then e2e and e2e-web, in one go; stops at the first failure
 make check               # the CI gate plus lint: gofmt, build, vet, tests, govulncheck, golangci-lint
 make vuln                # known vulnerabilities reachable from authama's code (govulncheck; needs the network)
-make ci-linux            # the same gate inside a linux container (needs docker)
+make ci-linux            # build, vet and tests inside a linux container (needs docker and the network)
 make lint-all            # lint every GOOS - one run only ever sees one
 make e2e                 # end-to-end smoke against a real binary (build-tagged)
 make qa                  # the QA walk alone: every command's help, a bad flag, and a walk through the main flags
@@ -51,15 +51,17 @@ make feature-check       # the per-command assertions
 ```
 
 `make ci` is the gate CI itself runs, and `check` is a strict superset of it, so
-the two cannot drift. `make ci-linux` runs that gate on Linux, on the Go version
+the two cannot drift. `make ci-linux` runs the build, vet and tests (not the
+formatting, tidiness, notices or govulncheck checks) on Linux, on the Go version
 `go.mod` asks for — `check` only ever tests the machine you are on, and
 `lint-all` cross-compiles for other systems without running anything on them, so
 a Linux-only failure is otherwise invisible until CI reports it. That matters
-when CI cannot: a runner outage, a fork without Actions, or no network. Run `lint-all` when touching `internal/platform` or any
+when CI cannot: a runner outage or a fork without Actions. It needs Docker and
+the network (it installs openssh-client and may fetch the Go toolchain). Run `lint-all` when touching `internal/platform` or any
 build-tagged file: a single golangci-lint run analyses one GOOS and reports
 everything the others reference as dead code.
 
-Three habits that each caught a real defect in the 2026-11-25 audit:
+Four habits that each caught a real defect in the 2026-11-25 audit:
 
 - **Run the suite shuffled and repeated** now and then:
   `go -C src test -count=2 -shuffle=on ./...`. A test that leaves a lock, a history

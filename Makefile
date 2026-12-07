@@ -167,8 +167,10 @@ gates: ci lint-all e2e e2e-web ## every local gate before a push: ci, lint-all, 
 # The ubuntu-latest leg, runnable without GitHub. `make ci` only ever tests the
 # machine you are on, and `lint-all` cross-compiles for other systems without
 # running anything on them - so a Linux-only failure is invisible here until CI
-# says so. When CI cannot say so (a runner outage, a fork without Actions, a
-# flight), this is the same gate on the same Go version the module asks for.
+# says so. When CI cannot say so (a runner outage, a fork without Actions),
+# this runs the build, vet and tests (not fmt, tidy, notices or govulncheck) on
+# the Go version the module asks for. It needs the network: apt-get, and the
+# toolchain GOTOOLCHAIN=auto may fetch.
 #
 # It runs on the dev container's base image, golang pinned by tag and digest in
 # the Dockerfile (which Dependabot keeps current), not on a tag that can change
@@ -176,7 +178,7 @@ gates: ci lint-all e2e e2e-web ## every local gate before a push: ci, lint-all, 
 # the image's is older, so it cannot drift from what setup-go installs either.
 GOIMAGE = $(shell sed -n 's/^FROM \(golang:[^ ]*@sha256:[0-9a-f]*\) AS base$$/\1/p' Dockerfile)
 
-ci-linux: ## run the CI gate inside a linux container (needs docker)
+ci-linux: ## build, vet and test inside a linux container (needs docker and the network)
 	@command -v docker >/dev/null 2>&1 || { echo "docker is not installed"; exit 1; }
 	@test -n "$(GOIMAGE)" || { echo "no pinned golang base (FROM golang:<tag>@sha256:<digest> AS base) in the Dockerfile"; exit 1; }
 	docker run --rm -e GOTOOLCHAIN=auto -v "$(CURDIR)":/w -w /w $(GOIMAGE) \
