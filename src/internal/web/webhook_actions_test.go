@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,8 +14,9 @@ import (
 )
 
 // The Integrations page's Test and Deliver buttons reach the endpoint: Test
-// sends one signed request and reports the answer, and Deliver reports "No
-// webhook is on" until one is on (audit 2026-12-07 F-020: neither action had
+// sends one signed request and reports the answer, an unknown name is
+// refused without a request, and Deliver reports "No webhook is on" until
+// one is on, then each endpoint's count of what it sent (audit 2026-12-07 F-020: neither action had
 // a handler test).
 func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 	t.Setenv(envnames.WebhooksAllowPrivate, "true") // the endpoint is on this machine
@@ -41,8 +43,11 @@ func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 	if hits.Load() != 1 || !signed.Load() {
 		t.Fatalf("the endpoint got %d requests, signed=%v; want 1 signed", hits.Load(), signed.Load())
 	}
-	if rec := c.change("/webhooks/test", url.Values{"name": {"nobody"}}); rec.Code == http.StatusOK && !strings.Contains(rec.Body.String(), "nobody") {
-		t.Errorf("testing an unknown webhook said nothing about it: %d", rec.Code)
+	if rec := c.change("/webhooks/test", url.Values{"name": {"nobody"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "nobody") {
+		t.Errorf("testing an unknown webhook: %d, want 400 naming it\n%.800s", rec.Code, rec.Body.String())
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("testing an unknown webhook reached the endpoint: %d requests", hits.Load())
 	}
 
 	if rec := c.change("/webhooks/disable", url.Values{"name": {"ops"}}); rec.Code != http.StatusOK {
@@ -55,8 +60,15 @@ func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 	if rec := c.change("/webhooks/enable", url.Values{"name": {"ops"}}); rec.Code != http.StatusOK {
 		t.Fatalf("enable: %d", rec.Code)
 	}
+	before := hits.Load()
 	rec = c.change("/webhooks/deliver", url.Values{})
-	if body := html.UnescapeString(rec.Body.String()); rec.Code != http.StatusOK || !strings.Contains(body, "Delivered.") {
+	body = html.UnescapeString(rec.Body.String())
+	if rec.Code != http.StatusOK || !strings.Contains(body, "Delivered.") {
 		t.Fatalf("deliver: %d\n%.1500s", rec.Code, body)
+	}
+	// Deliver reports each endpoint's count, and that count is what the
+	// endpoint received.
+	if want := "ops: sent " + strconv.Itoa(int(hits.Load()-before)); !strings.Contains(body, want) {
+		t.Fatalf("deliver did not report %q:\n%.1500s", want, body)
 	}
 }
