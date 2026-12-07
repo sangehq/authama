@@ -6,7 +6,6 @@ package exports
 import (
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -78,17 +77,7 @@ func Deployments(inv *inventory.Inventory) csvout.Table {
 	if inv == nil {
 		return t
 	}
-	fps := make([]string, 0, len(inv.Keys))
-	for fp := range inv.Keys {
-		fps = append(fps, fp)
-	}
-	sort.Slice(fps, func(i, j int) bool {
-		a, b := inv.Keys[fps[i]], inv.Keys[fps[j]]
-		if a.Path != b.Path {
-			return a.Path < b.Path
-		}
-		return fps[i] < fps[j]
-	})
+	fps := inv.FingerprintsByPath()
 	for _, fp := range fps {
 		rec := inv.Keys[fp]
 		status := rec.DeployStatus()
