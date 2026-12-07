@@ -128,13 +128,17 @@ vuln: ## fail on a known vulnerability reachable from authama's code (govulnchec
 # found" while the linter sat installed in ~/go/bin. GOLANGCI_LINT=... overrides.
 GOLANGCI_LINT ?= $(or $(shell command -v golangci-lint 2>/dev/null),$(firstword $(subst :, ,$(shell go env GOPATH 2>/dev/null)))/bin/golangci-lint)
 
+# The version CI's golangci-lint-action pins (ci.yml's `version:`); a test keeps
+# the two equal, so a local install reports what CI reports.
+GOLANGCI_LINT_VERSION := v2.15.0
+
 lint-tool:
 	@test -x "$(GOLANGCI_LINT)" || { \
 		echo "golangci-lint is not installed (looked on PATH and in \$$GOPATH/bin). Install it with:"; \
-		echo "  go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest"; \
+		echo "  go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)"; \
 		exit 1; }
 
-lint: lint-tool ## golangci-lint (install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest)
+lint: lint-tool ## golangci-lint (install: make lint-tool says how, at the version CI pins)
 	cd $(MODULE) && "$(GOLANGCI_LINT)" run ./...
 
 lint-all: lint-tool ## lint every GOOS - one run only sees one, so build-tagged files hide
