@@ -143,9 +143,17 @@ func checkDocUsage(t *testing.T, rel string, n int, line, rest string) {
 		root := newRootCmd()
 		root.InitDefaultCompletionCmd()
 		root.InitDefaultHelpCmd()
-		cmd, _, err := root.Find(path)
+		cmd, extra, err := root.Find(path)
 		if err != nil || (cmd == root && len(path) > 0) {
 			t.Errorf("%s: %q: no such command %q", where, strings.TrimSpace(line), strings.Join(path, " "))
+			continue
+		}
+		// cobra reports an unknown word only at the root; below it, a word
+		// left over in a group is a misspelled subcommand unless the group
+		// runs and its Args rule takes the word (export takes a list name).
+		if len(extra) > 0 && len(cmd.Commands()) > 0 &&
+			(!cmd.Runnable() || (cmd.Args != nil && cmd.Args(cmd, extra) != nil)) {
+			t.Errorf("%s: %q: %s has no subcommand %q", where, strings.TrimSpace(line), cmd.CommandPath(), extra[0])
 			continue
 		}
 		for _, m := range flags {
