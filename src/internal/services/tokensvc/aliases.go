@@ -83,13 +83,22 @@ func (pr Profile) write(text string, backup bool) ([]string, error) {
 	if err := pr.env.Guard(path); err != nil {
 		return nil, err
 	}
+	// A startup file linked in from a dotfiles copy is edited through its
+	// link, not replaced by a regular file (which would cut the copy off);
+	// the backup stays beside the link, out of the dotfiles folder.
+	link := path
+	target, err := fs.LinkTarget(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s is a link to a file that does not exist: restore the file it points at, or remove the link: %w", path, err)
+	}
+	path = target
 	var warns []string
 	mode := os.FileMode(0o644)
 	if fi, err := os.Stat(path); err == nil {
 		mode = fi.Mode().Perm()
 		if backup {
-			if err := copyFile(path, path+AliasBackupSuffix, mode); err != nil {
-				warns = append(warns, fmt.Sprintf("could not back up %s: %v", path, err))
+			if err := copyFile(path, link+AliasBackupSuffix, mode); err != nil {
+				warns = append(warns, fmt.Sprintf("could not back up %s: %v", link, err))
 			}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {

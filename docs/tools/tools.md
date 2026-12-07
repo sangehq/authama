@@ -37,3 +37,7 @@ Git signing keys belong in `tools/git/`. After a move, [sange](https://github.co
 The **Tools** page (`/tools`) lists each declared tool key, its path, and whether the file is present. Use
 [Structure](structure.md#in-the-web-ui) to classify and approve a move, including by dragging a key onto a
 profile's `tools/<tool>/` folder.
+
+---
+
+[← Docs index](../../README.md#documentation)

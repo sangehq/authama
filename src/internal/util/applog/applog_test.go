@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -42,8 +43,11 @@ func TestSecretsNeverReachTheLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The timestamps are left out of the search: a short value such as the PIN
+	// can occur in one by chance (".394321Z" holds "4321").
+	body := regexp.MustCompile(`"time":"[^"]*"`).ReplaceAllString(string(b), `"time":""`)
 	for _, s := range []string{gh, pat, gl, slack, age, pass, pin, link, "AAAA"} {
-		if strings.Contains(string(b), s) {
+		if strings.Contains(body, s) {
 			t.Errorf("the log holds %q:\n%s", s, b)
 		}
 	}

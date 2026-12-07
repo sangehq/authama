@@ -163,6 +163,18 @@ func Load(path string) (*Inventory, error) {
 // The inventory and key-events.json are two files, so the pair is written
 // through a journal (saveEvents): the inventory's rename is the commit point,
 // and Load reads whichever events go with the inventory on disk.
+func (inv *Inventory) Save(path string) error {
+	b, err := json.MarshalIndent(inv, "", "  ")
+	if err != nil {
+		return err
+	}
+	text := string(b) + "\n"
+	if len(inv.Events) == 0 {
+		return writeAtomic(path, text, 0o600)
+	}
+	return saveEvents(path, text, inv.Events)
+}
+
 // FingerprintsByPath returns the inventory's fingerprints ordered by the key's
 // path, then by fingerprint, so a report lists keys the same way every run (a
 // Go map has no order of its own).
@@ -179,18 +191,6 @@ func (inv *Inventory) FingerprintsByPath() []string {
 		return fps[i] < fps[j]
 	})
 	return fps
-}
-
-func (inv *Inventory) Save(path string) error {
-	b, err := json.MarshalIndent(inv, "", "  ")
-	if err != nil {
-		return err
-	}
-	text := string(b) + "\n"
-	if len(inv.Events) == 0 {
-		return writeAtomic(path, text, 0o600)
-	}
-	return saveEvents(path, text, inv.Events)
 }
 
 // Record stores a key record under its fingerprint.

@@ -113,6 +113,11 @@ live `~/.ssh`. The rendered `IdentityFile` for a tool key is `~/.ssh/profiles/to
 on with `ssh structure rules set <id> --auto`. Auto-apply requires confidence 1.0 and a complete plan; a git-signing
 move is skipped unless sange is on `PATH`.
 
+`ssh structure rules list` shows each rule with its id. `ssh structure rules remove <id>` forgets a rule, after asking
+(`-y` skips the question); it moves no key. Here and in `rules set`, the id may be shortened to its first four or more
+characters, as long as no other rule starts the same way; a shortened id that fits several rules is refused, and the
+error lists them.
+
 ## Installing the background job
 
 The running server watches `~/.ssh` (including `profiles/`), every directory an `Include` contributes (including trees outside `~/.ssh`), the config home, `~/.gitconfig`, `~/.config/git` and
@@ -177,3 +182,7 @@ the tree and the suggestions, without the menus.
 Every approval takes a snapshot of `~/.ssh` first (`authama ssh snapshots list`) and keeps a copy of each moved key
 in `.state/moved/`. The manifest and inventory changes are in the history. Moving a key back by hand and deleting its
 declaration (`ssh key delete <profile/key>`) returns it to `loose`.
+
+---
+
+[← Docs index](../../README.md#documentation)

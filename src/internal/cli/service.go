@@ -255,7 +255,7 @@ func newServiceCmd() *cobra.Command {
 			return applyManifestEdit(c, p)
 		},
 	}
-	rm.Flags().BoolVar(&rmYes, "yes", false, "do not ask")
+	rm.Flags().BoolVarP(&rmYes, "yes", "y", false, "do not ask")
 	cmd.AddCommand(rm)
 
 	var statusJSON bool

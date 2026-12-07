@@ -97,34 +97,50 @@ func SetRuleAuto(p paths.Paths, id string, auto bool) error {
 	if err != nil {
 		return err
 	}
-	for i := range rs {
-		if rs[i].ID == id || (len(id) >= 4 && strings.HasPrefix(rs[i].ID, id)) {
-			rs[i].AutoApply = auto
-			return saveRules(p, rs)
-		}
+	i, err := ruleIndex(rs, id)
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("no rule %s", id)
+	rs[i].AutoApply = auto
+	return saveRules(p, rs)
 }
 
-// RemoveRule deletes a rule by id or prefix.
+// ruleIndex finds the one rule id names: its whole id, or a prefix of 4 or
+// more characters that fits no other rule. A prefix that fits several is
+// refused with the ids it fits (audit 2026-12-07 F-027, F-029).
+func ruleIndex(rs []Rule, id string) (int, error) {
+	var hits []string
+	at := -1
+	for i, r := range rs {
+		if r.ID == id {
+			return i, nil
+		}
+		if len(id) >= 4 && strings.HasPrefix(r.ID, id) {
+			hits, at = append(hits, r.ID), i
+		}
+	}
+	switch len(hits) {
+	case 0:
+		return -1, fmt.Errorf("no rule %s", id)
+	case 1:
+		return at, nil
+	}
+	return -1, fmt.Errorf("%s names %d rules (%s); give more of the id", id, len(hits), strings.Join(hits, ", "))
+}
+
+// RemoveRule deletes one rule, named by its id or a prefix of 4 or more
+// characters. A prefix that names more than one rule is refused, and nothing
+// is removed (audit 2026-12-07 F-027: it removed every rule it matched).
 func RemoveRule(p paths.Paths, id string) error {
 	rs, err := LoadRules(p)
 	if err != nil {
 		return err
 	}
-	var out []Rule
-	found := false
-	for _, r := range rs {
-		if r.ID == id || (len(id) >= 4 && strings.HasPrefix(r.ID, id)) {
-			found = true
-			continue
-		}
-		out = append(out, r)
+	at, err := ruleIndex(rs, id)
+	if err != nil {
+		return err
 	}
-	if !found {
-		return fmt.Errorf("no rule %s", id)
-	}
-	return saveRules(p, out)
+	return saveRules(p, append(rs[:at:at], rs[at+1:]...))
 }
 
 func matchRule(r Rule, profile, name, comment, fingerprint string) bool {

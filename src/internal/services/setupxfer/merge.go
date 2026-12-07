@@ -168,13 +168,52 @@ func Merge(p paths.Paths, d Doc, policy Policy) (Result, error) {
 		targets = append(targets, t)
 	}
 	sort.Strings(targets)
+	// Keep what each target held, so a write that fails part way puts back
+	// the files already written rather than leaving the config half old and
+	// half new (audit 2026-12-07 F-008).
+	type before struct {
+		data []byte
+		mode os.FileMode
+		had  bool
+	}
+	prior := make(map[string]before, len(targets))
 	for _, t := range targets {
-		if err := fs.WriteTextAtomic(t, string(writes[t]), 0o600); err != nil {
+		if fi, err := os.Stat(t); err == nil {
+			b, err := os.ReadFile(t) //nolint:gosec // authama's own config file
+			if err != nil {
+				return res, err
+			}
+			prior[t] = before{b, fi.Mode().Perm(), true}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			// Unknown is not absent: a rollback would remove the file.
+			return res, err
+		}
+	}
+	for i, t := range targets {
+		if err := writeTarget(t, string(writes[t]), 0o600); err != nil {
+			for _, done := range targets[:i] {
+				was := prior[done]
+				var undo error
+				if was.had {
+					undo = fs.WriteTextAtomic(done, string(was.data), was.mode)
+				} else {
+					undo = os.Remove(done)
+				}
+				if undo != nil {
+					err = errors.Join(err, fmt.Errorf("could not put back %s: %w", done, undo))
+				}
+			}
 			return res, err
 		}
 	}
 	return res, nil
 }
+
+// writeTarget writes one merged file; a test replaces it to fail part way.
+var writeTarget = fs.WriteTextAtomic
+
+// realWriteTarget is the writer writeTarget is put back to.
+var realWriteTarget = fs.WriteTextAtomic
 
 func sameJSON(a, b any) bool {
 	x, err1 := json.Marshal(a)

@@ -89,3 +89,7 @@ authama --tz UTC history                 # one command in another zone
 Settings page's **Display › Timezone** field searches the zones and shows the time in the one you
 type. A running server uses a new zone, or goes back to this system's when the setting is taken
 out, from its next page; one started with `--tz` or `$AUTHAMA_TIMEZONE` keeps that zone.
+
+---
+
+[← Docs index](../../README.md#documentation)

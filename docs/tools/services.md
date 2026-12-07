@@ -7,7 +7,8 @@ authama ssh service health [name] [--json]   # also: ssh service status
 authama ssh service add <name> --kind <kind> [--binary B] [--label L]
 authama ssh service edit <name> [--kind] [--binary] [--label]
 authama ssh service remove <name> [-y]
-authama ssh host add|edit … --service <name> [--remove-service <name>]
+authama ssh host add|edit … --service <name>
+authama ssh host edit … --remove-service <name>
 authama ssh host variant set … --service <name>
 ```
 
@@ -23,3 +24,7 @@ also name a built-in kind directly.
 
 The **Services** page (`/services`) shows health, catalog entries, and which hosts attach each service. Adding or
 removing a catalog entry goes through the change preview. Attach a service to a host with `ssh host edit --service`.
+
+---
+
+[← Docs index](../../README.md#documentation)

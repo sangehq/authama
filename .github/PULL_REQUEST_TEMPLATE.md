@@ -13,6 +13,6 @@ Closes #
 
 ## Checks
 
-- [ ] `make check` (gofmt, build, vet, tests, golangci-lint) is green — plus `make lint-all` if this touches `src/internal/platform` or a build-tagged file.
+- [ ] `make check` (gofmt, tidy, notices, build, vet, tests, govulncheck, golangci-lint) is green — plus `make lint-all` if this touches `src/internal/platform` or a build-tagged file.
 - [ ] `make test` is green; added/updated tests where relevant.
 - [ ] `CHANGELOG.md` / `README.md` updated as needed.

@@ -245,3 +245,7 @@ None. Every command and flag is on the web, or CLI-only by design for the reason
 ## Web options the CLI lacks
 
 None found. Bulk selection on /keys (keys, profiles and categories at once) is `--all` or `--category` in the CLI. The drag-and-drop tree on /structure writes the same plan lines as `ssh structure approve --plan`.
+
+---
+
+[← Docs index](../../README.md#documentation)

@@ -302,14 +302,21 @@ test("a key's row actions open in the side panel, and the list stays where it wa
   await row.getByRole('button', { name: /^Actions for key / }).click();
   await row.getByRole('link', { name: 'Open' }).click();
   const panel = page.locator('#side-panel');
-  await expect(panel).toHaveClass(/show/);
+  // Whole class names: /show/ also matches Bootstrap's transition classes
+  // (showing, hiding), so the test pressed Escape mid-opening and, under
+  // load, read the panel mid-closing (audit 2026-12-07 F-028).
+  const open = /(?:^|\s)show(?:\s|$)/;
+  const moving = /(?:^|\s)(?:showing|hiding)(?:\s|$)/;
+  await expect(panel).toHaveClass(open);
+  await expect(panel).not.toHaveClass(moving);
   await expect(panel.getByRole('link', { name: 'Open as a page' })).toHaveAttribute('href', /\/keys\/[^/]+\/[^/]+$/);
   await expect(page).toHaveURL(/\/keys$/);
   await page.keyboard.press('Escape');
-  await expect(panel).not.toHaveClass(/show/);
+  await expect(panel).not.toHaveClass(open);
+  await expect(panel).not.toHaveClass(moving);
   await row.getByRole('button', { name: /^Actions for key / }).click();
   await row.getByRole('link', { name: 'History' }).click();
-  await expect(panel).toHaveClass(/show/);
+  await expect(panel).toHaveClass(open);
   await expect(panel.getByRole('link', { name: 'Open as a page' })).toHaveAttribute('href', /\/history\?key=/);
   await expect(page).toHaveURL(/\/keys$/);
 });

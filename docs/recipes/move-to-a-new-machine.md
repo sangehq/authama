@@ -40,3 +40,7 @@ your PIN, and on the new machine imports it from an upload with its passphrase, 
 would lay down by name only before you confirm.
 
 See [setup](../tools/setup.md) for what each form holds and how the encrypted file is made.
+
+---
+
+[← Docs index](../../README.md#documentation)

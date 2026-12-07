@@ -86,10 +86,6 @@ func (a apiServer) signIn(next http.Handler) http.Handler {
 			return
 		}
 		host := remoteHost(r)
-		if wait := a.s.apiFails.blocked(host, a.s.now()); wait > 0 {
-			retryAfter(w, wait)
-			return
-		}
 		secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || strings.TrimSpace(secret) == "" {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="authama"`)
@@ -98,8 +94,14 @@ func (a apiServer) signIn(next http.Handler) http.Handler {
 		}
 		tok, ok := apitokens.Check(a.s.opts.Engine.Home(), strings.TrimSpace(secret), apitokens.ScopeRead, a.s.now())
 		if !ok {
-			// Past the ceiling over every address, a bad token is refused
-			// without counting; a good one, checked above, still gets in.
+			// A bad token from an address that has failed too often, or past
+			// the ceiling over every address, is refused without counting. A
+			// good one, checked above, still gets in: behind a proxy every
+			// caller shares one address (R-SEC-19, audit 2026-12-07 F-006).
+			if wait := a.s.apiFails.blocked(host, a.s.now()); wait > 0 {
+				retryAfter(w, wait)
+				return
+			}
 			if wait := a.s.apiFails.ceiling(a.s.now()); wait > 0 {
 				retryAfter(w, wait)
 				return

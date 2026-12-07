@@ -44,7 +44,7 @@ VERSION := $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev
 LDFLAGS := -s -w -X github.com/sangehq/authama/src/internal/version.Version=$(VERSION)
 GO      := go -C $(MODULE)
 
-.PHONY: help build build-all test vet vuln fmt fmt-check lint lint-tool lint-all ci check gates ci-linux e2e qa e2e-web feature-check docker-shell docker-run docker-down \
+.PHONY: help build build-all test vet vuln tidy-check notices notices-check fmt fmt-check lint lint-tool lint-all ci check gates ci-linux e2e qa e2e-web feature-check docker-shell docker-run docker-down \
         cross dist release-snapshot clean install link uninstall doctor reconcile render rotate bundle settings generate tabler-check tabler-update tabler-vendor man
 
 help:  ## list targets
@@ -111,12 +111,14 @@ notices-check: ## fail if third-party-notices-go.md is stale (a dependency added
 # database (vuln.go.dev): govulncheck reports a module only when a vulnerable
 # function is reachable from authama's own calls, so it fails on what matters
 # rather than on every advisory a dependency has ever had. Dependabot bumps
-# versions; this is the check that says whether a bump was needed. It runs the
-# latest release through `go run`, so neither CI nor a fresh checkout has to
-# install anything. GOVULNCHECK=... overrides. It needs the network: in the
-# Claude sandbox, whose certificate check blocks vuln.go.dev, run it in a
-# terminal instead.
-GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@latest
+# versions; this is the check that says whether a bump was needed. It runs a
+# pinned release through `go run`, so neither CI nor a fresh checkout has to
+# install anything, and a new govulncheck release cannot turn the required test
+# checks red on its own (every other tool here is pinned too); move the pin by
+# hand to the version `curl -s https://proxy.golang.org/golang.org/x/vuln/@latest`
+# names. GOVULNCHECK=... overrides. It needs the network: in the Claude sandbox,
+# whose certificate check blocks vuln.go.dev, run it in a terminal instead.
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 vuln: ## fail on a known vulnerability reachable from authama's code (govulncheck; needs vuln.go.dev)
 	$(GO) run $(GOVULNCHECK) ./...
@@ -126,13 +128,17 @@ vuln: ## fail on a known vulnerability reachable from authama's code (govulnchec
 # found" while the linter sat installed in ~/go/bin. GOLANGCI_LINT=... overrides.
 GOLANGCI_LINT ?= $(or $(shell command -v golangci-lint 2>/dev/null),$(firstword $(subst :, ,$(shell go env GOPATH 2>/dev/null)))/bin/golangci-lint)
 
+# The version CI's golangci-lint-action pins (ci.yml's `version:`); a test keeps
+# the two equal, so a local install reports what CI reports.
+GOLANGCI_LINT_VERSION := v2.15.0
+
 lint-tool:
 	@test -x "$(GOLANGCI_LINT)" || { \
 		echo "golangci-lint is not installed (looked on PATH and in \$$GOPATH/bin). Install it with:"; \
-		echo "  go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest"; \
+		echo "  go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)"; \
 		exit 1; }
 
-lint: lint-tool ## golangci-lint (install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest)
+lint: lint-tool ## golangci-lint (install: make lint-tool says how, at the version CI pins)
 	cd $(MODULE) && "$(GOLANGCI_LINT)" run ./...
 
 lint-all: lint-tool ## lint every GOOS - one run only sees one, so build-tagged files hide
@@ -165,8 +171,10 @@ gates: ci lint-all e2e e2e-web ## every local gate before a push: ci, lint-all, 
 # The ubuntu-latest leg, runnable without GitHub. `make ci` only ever tests the
 # machine you are on, and `lint-all` cross-compiles for other systems without
 # running anything on them - so a Linux-only failure is invisible here until CI
-# says so. When CI cannot say so (a runner outage, a fork without Actions, a
-# flight), this is the same gate on the same Go version the module asks for.
+# says so. When CI cannot say so (a runner outage, a fork without Actions),
+# this runs the build, vet and tests (not fmt, tidy, notices or govulncheck) on
+# the Go version the module asks for. It needs the network: apt-get, and the
+# toolchain GOTOOLCHAIN=auto may fetch.
 #
 # It runs on the dev container's base image, golang pinned by tag and digest in
 # the Dockerfile (which Dependabot keeps current), not on a tag that can change
@@ -174,7 +182,7 @@ gates: ci lint-all e2e e2e-web ## every local gate before a push: ci, lint-all, 
 # the image's is older, so it cannot drift from what setup-go installs either.
 GOIMAGE = $(shell sed -n 's/^FROM \(golang:[^ ]*@sha256:[0-9a-f]*\) AS base$$/\1/p' Dockerfile)
 
-ci-linux: ## run the CI gate inside a linux container (needs docker)
+ci-linux: ## build, vet and test inside a linux container (needs docker and the network)
 	@command -v docker >/dev/null 2>&1 || { echo "docker is not installed"; exit 1; }
 	@test -n "$(GOIMAGE)" || { echo "no pinned golang base (FROM golang:<tag>@sha256:<digest> AS base) in the Dockerfile"; exit 1; }
 	docker run --rm -e GOTOOLCHAIN=auto -v "$(CURDIR)":/w -w /w $(GOIMAGE) \
@@ -223,9 +231,13 @@ qa: ## the QA command walk: every command, its help and main flags, in a throwaw
 # Node, ssh-keygen and age. --no-package-lock: no lock file is written or kept.
 # Binding a local port is the one thing it cannot do without, so in a sandbox
 # that refuses one it runs only in CI. E2E_WEB_ARGS passes more to Playwright.
+# CI adds --with-deps (the browser's system libraries, through apt) so the job
+# installs everything once, here.
+PLAYWRIGHT_INSTALL_FLAGS ?=
+
 e2e-web: build ## browser e2e + axe for `authama serve` (needs node, age)
 	cd e2e/web && npm install --no-audit --no-fund --no-package-lock
-	cd e2e/web && npx playwright install chromium
+	cd e2e/web && npx playwright install $(PLAYWRIGHT_INSTALL_FLAGS) chromium
 	cd e2e/web && npx tsc --noEmit
 	cd e2e/web && npx tsc -p tsconfig.ui.json
 	cd e2e/web && npx playwright test $(E2E_WEB_ARGS)
