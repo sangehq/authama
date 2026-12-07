@@ -11,7 +11,9 @@ import (
 // A caller that sends apiFailLimit bad API tokens within apiFailWindow is
 // answered 429 until the window that began with its first failure passes
 // (R-SEC-19). Tokens are 256-bit, so this is hardening, not the defence: it
-// keeps a misbehaving script from hammering the token store.
+// slows a misbehaving script's retries. Every token is still checked first,
+// so a valid one from a throttled address gets in, and a request with no
+// token at all is answered 401, not 429 (audit 2026-12-07 F-006).
 const (
 	apiFailLimit  = 10
 	apiFailWindow = time.Minute
