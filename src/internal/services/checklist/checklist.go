@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/sangehq/authama/src/internal/util/fs"
+	"github.com/sangehq/authama/src/internal/util/lock"
 	"github.com/sangehq/authama/src/internal/util/paths"
 )
 
@@ -142,6 +143,14 @@ type store map[string]itemState
 // is about this machine's work, not the manifest's, so it does not travel
 // with a bundle.
 func StorePath(p paths.Paths) string { return filepath.Join(p.StateDir(), "checklists.json") }
+
+// lockStore holds checklists.json for one read-modify-write: Tick and
+// SetRevoking read the store again under it, so neither writes back a store
+// read before the other's change (audit 2026-12-07 F-007; the pattern the
+// API-token and webhook stores use).
+func lockStore(path string) (func(), error) {
+	return lock.Acquire(path + ".lock")
+}
 
 func loadStore(path string) (store, error) {
 	b, err := os.ReadFile(path)
@@ -278,8 +287,13 @@ func (s *Service) Tick(id, step string, on bool) (Checklist, error) {
 		return Checklist{}, fmt.Errorf("authama checks %q for itself, so it cannot be ticked by hand", found.Title)
 	}
 	path := StorePath(s.P)
+	release, err := lockStore(path)
+	if err != nil {
+		return Checklist{}, err
+	}
 	st, err := loadStore(path)
 	if err != nil {
+		release()
 		return Checklist{}, err
 	}
 	is := st[c.ID]
@@ -292,7 +306,9 @@ func (s *Service) Tick(id, step string, on bool) (Checklist, error) {
 		delete(is.Ticks, step)
 	}
 	st[c.ID] = is
-	if err := st.save(path); err != nil {
+	err = st.save(path)
+	release()
+	if err != nil {
 		return Checklist{}, err
 	}
 	return s.Get(c.ID)
@@ -309,8 +325,13 @@ func (s *Service) SetRevoking(id string, on bool) (Checklist, error) {
 		return Checklist{}, errors.New("a key's checklist follows the key: revoke it with `authama ssh key revoke`, or rotate it")
 	}
 	path := StorePath(s.P)
+	release, err := lockStore(path)
+	if err != nil {
+		return Checklist{}, err
+	}
 	st, err := loadStore(path)
 	if err != nil {
+		release()
 		return Checklist{}, err
 	}
 	is := st[c.ID]
@@ -322,7 +343,9 @@ func (s *Service) SetRevoking(id string, on bool) (Checklist, error) {
 		is.Revoking = ""
 	}
 	st[c.ID] = is
-	if err := st.save(path); err != nil {
+	err = st.save(path)
+	release()
+	if err != nil {
 		return Checklist{}, err
 	}
 	return s.Get(c.ID)

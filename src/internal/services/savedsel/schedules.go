@@ -12,6 +12,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/util/encode"
 	fsutil "github.com/sangehq/authama/src/internal/util/fs"
+	"github.com/sangehq/authama/src/internal/util/lock"
 	"github.com/sangehq/authama/src/internal/util/paths"
 )
 
@@ -54,6 +55,13 @@ func Schedules(p paths.Paths) ([]Schedule, error) {
 		return nil, fmt.Errorf("%s: version %d, this authama reads version 1", SchedulesFile(p), f.Version)
 	}
 	return f.Schedules, nil
+}
+
+// lockSchedules holds exports/schedules.json for one read-modify-write, so
+// two changes at once (two tabs, or the web UI and the CLI) both land (audit
+// 2026-12-07 F-007).
+func lockSchedules(p paths.Paths) (func(), error) {
+	return lock.Acquire(SchedulesFile(p) + ".lock")
 }
 
 func writeSchedules(p paths.Paths, all []Schedule) error {
@@ -105,6 +113,11 @@ func AddSchedule(p paths.Paths, s Schedule) error {
 	if err := CheckSchedule(s); err != nil {
 		return err
 	}
+	release, err := lockSchedules(p)
+	if err != nil {
+		return err
+	}
+	defer release()
 	all, err := Schedules(p)
 	if err != nil {
 		return err
@@ -116,6 +129,11 @@ func AddSchedule(p paths.Paths, s Schedule) error {
 // RemoveSchedules removes the schedules of selection: in format, or in every
 // format when format is "". It answers how many went.
 func RemoveSchedules(p paths.Paths, selection, format string) (int, error) {
+	release, err := lockSchedules(p)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
 	all, err := Schedules(p)
 	if err != nil {
 		return 0, err
