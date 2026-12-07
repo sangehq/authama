@@ -7,7 +7,8 @@ authama ssh service health [name] [--json]   # also: ssh service status
 authama ssh service add <name> --kind <kind> [--binary B] [--label L]
 authama ssh service edit <name> [--kind] [--binary] [--label]
 authama ssh service remove <name> [-y]
-authama ssh host add|edit … --service <name> [--remove-service <name>]
+authama ssh host add|edit … --service <name>
+authama ssh host edit … --remove-service <name>
 authama ssh host variant set … --service <name>
 ```
 

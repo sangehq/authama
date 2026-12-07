@@ -48,7 +48,9 @@ func docExampleFiles(t *testing.T) []string {
 // because it is generated from those examples.
 func TestDocExamplesParse(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	var c docCounts
 	for _, rel := range docExampleFiles(t) {
+		c.files++
 		if rel == filepath.Join("docs", "reference", "cli.md") {
 			continue
 		}
@@ -73,7 +75,7 @@ func TestDocExamplesParse(t *testing.T) {
 			}
 			if !inFence {
 				for _, span := range inlineCode.FindAllStringSubmatch(line, -1) {
-					checkDocCommand(t, rel, n, span[1], true)
+					checkDocCommand(t, &c, rel, n, span[1], true)
 				}
 				continue
 			}
@@ -85,11 +87,85 @@ func TestDocExamplesParse(t *testing.T) {
 				pending = strings.TrimSuffix(line, "\\")
 				continue
 			}
-			checkDocCommand(t, rel, n, line, false)
+			checkDocCommand(t, &c, rel, n, line, false)
 		}
 		_ = f.Close()
 	}
+	// A sweep that stops matching reports a clean tree, so it must also say
+	// how much it read. Floors measured 2026-12-07 (82 files, 718 lines, 165 patterns): see docMin.
+	if c.files < docMin.files || c.literals < docMin.literals || c.patterns < docMin.patterns {
+		t.Errorf("checked %d files, %d command lines and %d usage patterns; expected at least %+v", c.files, c.literals, c.patterns, docMin)
+	}
+	t.Logf("checked %d files: %d command lines, %d usage patterns, %d shell expansions skipped", c.files, c.literals, c.patterns, c.skipped)
 }
+
+// docCounts is what TestDocExamplesParse inspected.
+type docCounts struct{ files, literals, patterns, skipped int }
+
+// docMin holds the floors, about 90% of what the docs held when measured.
+var docMin = docCounts{files: 74, literals: 646, patterns: 148}
+
+// docFlag matches a flag name in a usage pattern: "-y", "--out", "[--force]",
+// "--to=<dir>", or one side of "[--a|--b]".
+var docFlag = regexp.MustCompile(`(?:^|[\s\[|(/])(--?[A-Za-z][\w-]*)`)
+
+// checkDocUsage checks a usage pattern ("ssh service remove <name> [-y]"):
+// the words before the first placeholder must name a command, and every flag
+// the pattern shows must be one that command takes. Its placeholders are not
+// checked, so this is weaker than a literal line, not skipped.
+func checkDocUsage(t *testing.T, rel string, n int, line, rest string) {
+	t.Helper()
+	if rel == filepath.Join("docs", "migration.md") {
+		return // it quotes the old verbs on purpose
+	}
+	where := rel + ":" + strconv.Itoa(n)
+	if i := strings.Index(rest, " #"); i >= 0 {
+		rest = rest[:i] // a trailing comment
+	}
+	rest = docQuoted.ReplaceAllString(rest, "''") // a quoted value is not a flag
+	// The command words, up to the first placeholder or flag; "add|edit"
+	// stands for both commands, and each must take every flag shown.
+	paths := [][]string{nil}
+	for _, w := range strings.Fields(rest) {
+		if strings.HasPrefix(w, "-") || strings.ContainsAny(w, "<>[]{}…=") || strings.Contains(w, "...") {
+			break
+		}
+		var next [][]string
+		for _, alt := range strings.Split(w, "|") {
+			for _, p := range paths {
+				next = append(next, append(append([]string(nil), p...), alt))
+			}
+		}
+		paths = next
+	}
+	flags := docFlag.FindAllStringSubmatch(rest, -1)
+	for _, path := range paths {
+		root := newRootCmd()
+		root.InitDefaultCompletionCmd()
+		root.InitDefaultHelpCmd()
+		cmd, _, err := root.Find(path)
+		if err != nil || (cmd == root && len(path) > 0) {
+			t.Errorf("%s: %q: no such command %q", where, strings.TrimSpace(line), strings.Join(path, " "))
+			continue
+		}
+		for _, m := range flags {
+			name := m[1]
+			var ok bool
+			if long, isLong := strings.CutPrefix(name, "--"); isLong {
+				ok = cmd.Flags().Lookup(long) != nil || cmd.InheritedFlags().Lookup(long) != nil
+			} else {
+				short := strings.TrimPrefix(name, "-")
+				ok = len(short) == 1 && (cmd.Flags().ShorthandLookup(short) != nil || cmd.InheritedFlags().ShorthandLookup(short) != nil)
+			}
+			if !ok && name != "-h" && name != "--help" {
+				t.Errorf("%s: %q: %s takes no flag %s", where, strings.TrimSpace(line), cmd.CommandPath(), name)
+			}
+		}
+	}
+}
+
+// docQuoted matches a quoted value in a usage pattern.
+var docQuoted = regexp.MustCompile(`'[^']*'|"[^"]*"`)
 
 // inlineCode matches an inline code span that runs the tool.
 var inlineCode = regexp.MustCompile("`((?:authama|sshmgr) [^`]+)`")
@@ -97,7 +173,7 @@ var inlineCode = regexp.MustCompile("`((?:authama|sshmgr) [^`]+)`")
 // An inline span often names a command in prose ("the web UI's equivalent of
 // `authama ssh profile add`") rather than giving a complete command line, so
 // for one of those only the command and its flag names are checked.
-func checkDocCommand(t *testing.T, rel string, n int, line string, inline bool) {
+func checkDocCommand(t *testing.T, c *docCounts, rel string, n int, line string, inline bool) {
 	t.Helper()
 	m := docCommandLine.FindStringSubmatch(line)
 	if m == nil {
@@ -110,9 +186,16 @@ func checkDocCommand(t *testing.T, rel string, n int, line string, inline bool) 
 			rest = rest[:i]
 		}
 	}
-	if strings.ContainsAny(rest, "<>[]{}|…$`") || strings.Contains(rest, "...") {
-		return // a usage pattern or a shell expansion, not a literal command
+	if strings.ContainsAny(rest, "$`") {
+		c.skipped++
+		return // a shell expansion: what runs depends on the shell
 	}
+	if strings.ContainsAny(rest, "<>[]{}|…") || strings.Contains(rest, "...") {
+		c.patterns++
+		checkDocUsage(t, rel, n, line, rest)
+		return
+	}
+	c.literals++
 	args := splitExample(brand.Command + " " + rest)
 	root := newRootCmd()
 	// cobra adds `completion` only when the root executes; add it here so the
