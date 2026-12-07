@@ -199,7 +199,7 @@ func newStructureRulesRemoveCmd() *cobra.Command {
 			if err := structure.RemoveRule(p, args[0]); err != nil {
 				return err
 			}
-			say(c, "removed rule %s", args[0])
+			say(c, "removed rule %s", r.ID)
 			return nil
 		},
 	}
