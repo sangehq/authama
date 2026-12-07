@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **`make ci` checks for known vulnerabilities.** A new `make vuln` target runs govulncheck (pinned to v1.10.0) over authama's code, and `make ci`, which both test checks run, now includes it. It reports a vulnerable dependency only when authama's own calls reach the vulnerable code, and it needs the network (vuln.go.dev).
+- **Dependencies:** the MCP Go SDK moves to 1.9.0 and modernc.org/sqlite to 1.64.0.
+
 - **The docs cover the revocation checklist and choosing several keys everywhere they apply.** The README's documentation index gains the `ssh tool` and `ssh service` pages, which it had left out; the feature catalog lists `checklist` and the several-key forms of `key revoke` and `key delete`; the key lifecycle page says how to revoke many keys and where to see what is left; and the token page links each token's checklist.
 - **`docs/tools/serve.md` says the Tabler set is shared with sange and imprimatur.** Its "Updating Tabler" section now says a bump starts in sange's `vendor.md` and is made in all three together, and names the tests that fail on drift; `make tabler-update` on its own would put authama out of step.
 - **Dependencies:** `github.com/fsnotify/fsnotify` 1.9.0 to 1.10.1, `modernc.org/sqlite` 1.62.0 to 1.63.0, and the
