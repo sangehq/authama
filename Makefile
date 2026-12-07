@@ -44,7 +44,7 @@ VERSION := $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev
 LDFLAGS := -s -w -X github.com/sangehq/authama/src/internal/version.Version=$(VERSION)
 GO      := go -C $(MODULE)
 
-.PHONY: help build build-all test vet fmt fmt-check lint lint-tool lint-all ci check gates ci-linux e2e qa e2e-web feature-check docker-shell docker-run docker-down \
+.PHONY: help build build-all test vet vuln fmt fmt-check lint lint-tool lint-all ci check gates ci-linux e2e qa e2e-web feature-check docker-shell docker-run docker-down \
         cross dist release-snapshot clean install link uninstall doctor reconcile render rotate bundle settings generate tabler-check tabler-update tabler-vendor man
 
 help:  ## list targets
@@ -107,6 +107,20 @@ notices: ## regenerate third-party-notices-go.md, the licences of every linked G
 notices-check: ## fail if third-party-notices-go.md is stale (a dependency added, bumped or dropped)
 	$(GO) run ./internal/tools/gonotices -check -o ../third-party-notices-go.md
 
+# Known vulnerabilities in code authama actually calls, from the Go vulnerability
+# database (vuln.go.dev): govulncheck reports a module only when a vulnerable
+# function is reachable from authama's own calls, so it fails on what matters
+# rather than on every advisory a dependency has ever had. Dependabot bumps
+# versions; this is the check that says whether a bump was needed. It runs the
+# latest release through `go run`, so neither CI nor a fresh checkout has to
+# install anything. GOVULNCHECK=... overrides. It needs the network: in the
+# Claude sandbox, whose certificate check blocks vuln.go.dev, run it in a
+# terminal instead.
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@latest
+
+vuln: ## fail on a known vulnerability reachable from authama's code (govulncheck; needs vuln.go.dev)
+	$(GO) run $(GOVULNCHECK) ./...
+
 # golangci-lint from PATH, else where `go install` puts it ($GOPATH/bin), which
 # is often not on PATH: a shell without it failed `make gates` with "command not
 # found" while the linter sat installed in ~/go/bin. GOLANGCI_LINT=... overrides.
@@ -131,7 +145,7 @@ lint-all: lint-tool ## lint every GOOS - one run only sees one, so build-tagged 
 # than a copy in ci.yml that drifts from this one. Lint is deliberately NOT in
 # it: CI gets golangci-lint from a pinned action that also annotates the diff,
 # and folding it in here would silently drop both the pin and the cache.
-ci: fmt-check tidy-check notices-check build-all vet test ## the gate CI runs (lint runs there as its own step)
+ci: fmt-check tidy-check notices-check build-all vet test vuln ## the gate CI runs (lint runs there as its own step)
 
 # The gate runs the tests; it never replays a cached result. Caching would also
 # cost more than it saves here: before storing a result, go test hashes every

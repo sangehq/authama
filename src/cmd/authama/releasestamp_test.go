@@ -43,7 +43,9 @@ func TestReleaseBuildsStampACleanVersion(t *testing.T) {
 	if ci == nil {
 		t.Fatal("Makefile has no ci: target")
 	}
-	for _, gate := range []string{"tidy-check", "notices-check"} {
+	// vuln: Dependabot bumps versions, govulncheck says whether a known
+	// vulnerability reaches authama's own calls; nothing else checks that.
+	for _, gate := range []string{"tidy-check", "notices-check", "vuln"} {
 		if !strings.Contains(" "+ci[1]+" ", " "+gate+" ") {
 			t.Errorf("make ci does not run %s", gate)
 		}
