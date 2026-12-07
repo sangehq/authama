@@ -50,10 +50,10 @@ func TestDocExamplesParse(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	var c docCounts
 	for _, rel := range docExampleFiles(t) {
-		c.files++
 		if rel == filepath.Join("docs", "reference", "cli.md") {
 			continue
 		}
+		c.files++
 		f, err := os.Open(filepath.Join(docsRoot, rel))
 		if err != nil {
 			t.Fatal(err)
@@ -92,9 +92,15 @@ func TestDocExamplesParse(t *testing.T) {
 		_ = f.Close()
 	}
 	// A sweep that stops matching reports a clean tree, so it must also say
-	// how much it read. Floors measured 2026-12-07 (82 files, 718 lines, 165 patterns): see docMin.
+	// how much it read. Floors measured 2026-12-07 (81 files, 718 lines, 165 patterns): see docMin.
 	if c.files < docMin.files || c.literals < docMin.literals || c.patterns < docMin.patterns {
 		t.Errorf("checked %d files, %d command lines and %d usage patterns; expected at least %+v", c.files, c.literals, c.patterns, docMin)
+	}
+	// A line with a shell expansion is skipped unchecked, so their number
+	// has a ceiling: a doc that turns its examples into $VARS cannot hide
+	// them from this test.
+	if c.skipped > docMaxSkipped {
+		t.Errorf("skipped %d lines with a shell expansion; at most %d (measured 2026-12-07: 4)", c.skipped, docMaxSkipped)
 	}
 	t.Logf("checked %d files: %d command lines, %d usage patterns, %d shell expansions skipped", c.files, c.literals, c.patterns, c.skipped)
 }
@@ -103,7 +109,11 @@ func TestDocExamplesParse(t *testing.T) {
 type docCounts struct{ files, literals, patterns, skipped int }
 
 // docMin holds the floors, about 90% of what the docs held when measured.
-var docMin = docCounts{files: 74, literals: 646, patterns: 148}
+var docMin = docCounts{files: 73, literals: 646, patterns: 148}
+
+// docMaxSkipped is the most command lines left unchecked for a shell
+// expansion; raise it only with a reason in the commit.
+const docMaxSkipped = 6
 
 // docFlag matches a flag name in a usage pattern: "-y", "--out", "[--force]",
 // "--to=<dir>", or one side of "[--a|--b]".
