@@ -289,13 +289,10 @@ jobs:
       # on the runner already.
       - name: Install age
         run: sudo apt-get update -q && sudo apt-get install -y -q age
-      - name: Install the browser
-        working-directory: e2e/web
-        run: |
-          npm install --no-audit --no-fund --no-package-lock
-          npx playwright install --with-deps chromium
+      # make e2e-web installs the npm packages and Chromium itself; --with-deps
+      # adds the browser's system libraries, so nothing is installed twice.
       - name: Browser e2e and axe
-        run: make e2e-web
+        run: make e2e-web PLAYWRIGHT_INSTALL_FLAGS=--with-deps
       - name: Keep the report
         if: failure()
         uses: actions/upload-artifact@v7

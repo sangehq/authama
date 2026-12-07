@@ -231,9 +231,13 @@ qa: ## the QA command walk: every command, its help and main flags, in a throwaw
 # Node, ssh-keygen and age. --no-package-lock: no lock file is written or kept.
 # Binding a local port is the one thing it cannot do without, so in a sandbox
 # that refuses one it runs only in CI. E2E_WEB_ARGS passes more to Playwright.
+# CI adds --with-deps (the browser's system libraries, through apt) so the job
+# installs everything once, here.
+PLAYWRIGHT_INSTALL_FLAGS ?=
+
 e2e-web: build ## browser e2e + axe for `authama serve` (needs node, age)
 	cd e2e/web && npm install --no-audit --no-fund --no-package-lock
-	cd e2e/web && npx playwright install chromium
+	cd e2e/web && npx playwright install $(PLAYWRIGHT_INSTALL_FLAGS) chromium
 	cd e2e/web && npx tsc --noEmit
 	cd e2e/web && npx tsc -p tsconfig.ui.json
 	cd e2e/web && npx playwright test $(E2E_WEB_ARGS)
