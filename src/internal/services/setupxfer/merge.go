@@ -184,6 +184,9 @@ func Merge(p paths.Paths, d Doc, policy Policy) (Result, error) {
 				return res, err
 			}
 			prior[t] = before{b, fi.Mode().Perm(), true}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			// Unknown is not absent: a rollback would remove the file.
+			return res, err
 		}
 	}
 	for i, t := range targets {
