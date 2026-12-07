@@ -136,24 +136,11 @@ func RemoveRule(p paths.Paths, id string) error {
 	if err != nil {
 		return err
 	}
-	var hits []string
-	at := -1
-	for i, r := range rs {
-		if r.ID == id {
-			hits, at = []string{r.ID}, i
-			break
-		}
-		if len(id) >= 4 && strings.HasPrefix(r.ID, id) {
-			hits, at = append(hits, r.ID), i
-		}
+	at, err := ruleIndex(rs, id)
+	if err != nil {
+		return err
 	}
-	switch len(hits) {
-	case 0:
-		return fmt.Errorf("no rule %s", id)
-	case 1:
-		return saveRules(p, append(rs[:at:at], rs[at+1:]...))
-	}
-	return fmt.Errorf("%s names %d rules (%s); give more of the id", id, len(hits), strings.Join(hits, ", "))
+	return saveRules(p, append(rs[:at:at], rs[at+1:]...))
 }
 
 func matchRule(r Rule, profile, name, comment, fingerprint string) bool {
