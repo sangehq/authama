@@ -52,6 +52,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The `.env` that `authama init` writes is corrected.** It said `make perms` repairs permissions, a target that does not exist (`authama doctor --fix` does), and that the pre-0.1.1 `SSH_MANAGER_*` and `SSHMGR_*` names were still honoured; they are not read, and `authama settings validate` names each one. `.env-example` carries the same text.
 
+- **`ssh structure rules remove` refuses a shortened id that fits several rules** (behaviour change). A prefix of four or more characters removed every rule that started with it; now it removes one, and a prefix that fits more than one is refused with the ids it fits, removing nothing.
+
 - **`ssh service remove` takes `-y`.** Its docs showed `[-y]`, but it accepted only `--yes`, the one `--yes` of 53 without the shorthand.
 
 - **The release window's reopen run retries at 13:17 and 15:17 on Tuesday.** It ran once, at 12:47 New York time, and GitHub delays scheduled runs under load or drops them: on 2026-12-01 it had not run by 13:00, so #244 kept a red window check after the freeze lifted. A later run finds nothing red and does nothing (#246, following simtabi/.github#45).
