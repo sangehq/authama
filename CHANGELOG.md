@@ -43,6 +43,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`ssh service remove` takes `-y`.** Its docs showed `[-y]`, but it accepted only `--yes`, the one `--yes` of 53 without the shorthand.
+
 - **The release window's reopen run retries at 13:17 and 15:17 on Tuesday.** It ran once, at 12:47 New York time, and GitHub delays scheduled runs under load or drops them: on 2026-12-01 it had not run by 13:00, so #244 kept a red window check after the freeze lifted. A later run finds nothing red and does nothing (#246, following simtabi/.github#45).
 
 - **A taken port's holder is named by asking `/healthz` for JSON.** sange now answers `{"app":"sange"}` to `Accept: application/json`, so authama names it as it does imprimatur. A plain `ok` no longer counts as sange: older sange builds and many other programs answer that, and it is reported as "an older sange, or another program answering ok".

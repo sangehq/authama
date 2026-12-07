@@ -4081,7 +4081,7 @@ Examples:
 Flags:
 
 ```
-      --yes[=true|false]   do not ask
+  -y, --yes[=true|false]   do not ask
 ```
 
 ## authama ssh service show
