@@ -44,7 +44,7 @@ VERSION := $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev
 LDFLAGS := -s -w -X github.com/sangehq/authama/src/internal/version.Version=$(VERSION)
 GO      := go -C $(MODULE)
 
-.PHONY: help build build-all test vet vuln fmt fmt-check lint lint-tool lint-all ci check gates ci-linux e2e qa e2e-web feature-check docker-shell docker-run docker-down \
+.PHONY: help build build-all test vet vuln tidy-check notices notices-check fmt fmt-check lint lint-tool lint-all ci check gates ci-linux e2e qa e2e-web feature-check docker-shell docker-run docker-down \
         cross dist release-snapshot clean install link uninstall doctor reconcile render rotate bundle settings generate tabler-check tabler-update tabler-vendor man
 
 help:  ## list targets
