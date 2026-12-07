@@ -63,3 +63,7 @@ authama ssh structure install      # checks every 15 minutes, notifies about new
 
 Each approval snapshots `~/.ssh` first and copies each moved key to `.state/moved/<time>/` in the state home;
 `authama history` lists the change. See [ssh structure](../tools/structure.md).
+
+---
+
+[← Docs index](../../README.md#documentation)

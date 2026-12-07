@@ -152,3 +152,7 @@ the web as its source. A document with risky options is refused there.
 terminal with `--allow-risky-options` if you set them yourself.
 
 Recipe: [Move to a new machine](../recipes/move-to-a-new-machine.md).
+
+---
+
+[← Docs index](../../README.md#documentation)

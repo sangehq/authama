@@ -177,3 +177,7 @@ the tree and the suggestions, without the menus.
 Every approval takes a snapshot of `~/.ssh` first (`authama ssh snapshots list`) and keeps a copy of each moved key
 in `.state/moved/`. The manifest and inventory changes are in the history. Moving a key back by hand and deleting its
 declaration (`ssh key delete <profile/key>`) returns it to `loose`.
+
+---
+
+[← Docs index](../../README.md#documentation)

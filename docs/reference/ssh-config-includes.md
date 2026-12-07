@@ -80,3 +80,7 @@ fallback.
 - [CLI and web parity](cli-web-parity.md)
 - [SSH folder structure](../tools/structure.md)
 - [Onboard an existing ssh dir](../recipes/onboard-an-existing-ssh-dir.md)
+
+---
+
+[← Docs index](../../README.md#documentation)

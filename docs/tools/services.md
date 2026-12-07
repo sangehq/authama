@@ -24,3 +24,7 @@ also name a built-in kind directly.
 
 The **Services** page (`/services`) shows health, catalog entries, and which hosts attach each service. Adding or
 removing a catalog entry goes through the change preview. Attach a service to a host with `ssh host edit --service`.
+
+---
+
+[← Docs index](../../README.md#documentation)
