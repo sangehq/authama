@@ -85,9 +85,9 @@ func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 		t.Fatalf("deliver: %d\n%.1500s", rec.Code, body)
 	}
 	// Deliver reports each endpoint's count, and that count is what the
-	// endpoint received. The changes above are events in the feed, so at
-	// least one is sent: a count of 0 matching 0 hits would prove nothing
-	// (audit 2026-12-07 F-032).
+	// endpoint received. The operation filed above is the one event to
+	// send, so at least one is sent: a count of 0 matching 0 hits would
+	// prove nothing (audit 2026-12-07 F-032).
 	if sent := hits.Load() - before; sent < 1 {
 		t.Fatalf("deliver sent the endpoint nothing; the test needs an event to deliver:\n%.1500s", body)
 	}
