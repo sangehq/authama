@@ -10,8 +10,9 @@ import (
 
 // A caller that sends apiFailLimit bad API tokens within apiFailWindow is
 // answered 429 until the window that began with its first failure passes
-// (R-SEC-19). Tokens are 256-bit, so this is hardening, not the defence: it
-// slows a misbehaving script's retries. Every token is still checked first,
+// (R-SEC-19). Tokens are 256-bit, so this is hardening, not the defence: a
+// script that honours Retry-After backs off, and nothing slows one that does
+// not, since every token is still checked first (audit 2026-12-07 F-031),
 // so a valid one from a throttled address gets in, and a request with no
 // token at all is answered 401, not 429 (audit 2026-12-07 F-006).
 const (

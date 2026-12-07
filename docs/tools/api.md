@@ -168,6 +168,9 @@ ask for permission again ([expiry](expiry.md#how-a-notification-is-shown)).
   that address's bad tokens are answered `429 too_many_failures` with `Retry-After` until the minute
   passes. A valid token from the same address still gets in, so behind a proxy, where every caller
   shares one address, one caller's bad tokens do not lock out the rest.
+  Every token is still checked, so the throttle changes the answer to a bad token from 401 to 429;
+  it does not slow guessing on the server. The defence against guessing is the token itself: 256
+  random bits.
 - **Programs, not pages.** A request carrying an `Origin` header (which browsers send) is refused, even
   with a good token.
 - **The same host check** as the web UI: only `127.0.0.1`, `localhost`, `::1` and any `--allow-host`,
