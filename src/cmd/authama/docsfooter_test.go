@@ -28,6 +28,8 @@ func TestEveryDocsPageLinksBackToTheIndex(t *testing.T) {
 		}
 		if n := strings.Count(string(b), "[← Docs index]("); n != 1 || !strings.Contains(string(b), want) {
 			t.Errorf("%s: want exactly one %s, found %d index links", filepath.ToSlash(rel), want, n)
+		} else if lines := strings.Split(strings.TrimRight(string(b), "\n "), "\n"); !strings.Contains(lines[len(lines)-1], want) {
+			t.Errorf("%s: the index link is not the page's last line; it ends with %q", filepath.ToSlash(rel), lines[len(lines)-1])
 		}
 		return nil
 	})
