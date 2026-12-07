@@ -128,6 +128,21 @@ func ruleIndex(rs []Rule, id string) (int, error) {
 	return -1, fmt.Errorf("%s names %d rules (%s); give more of the id", id, len(hits), strings.Join(hits, ", "))
 }
 
+// FindRule returns the one rule id names, by the same rule as RemoveRule and
+// SetRuleAuto, so a caller can refuse an ambiguous id before it asks for
+// confirmation or shows what a change will do (audit 2026-12-07 F-035).
+func FindRule(p paths.Paths, id string) (Rule, error) {
+	rs, err := LoadRules(p)
+	if err != nil {
+		return Rule{}, err
+	}
+	i, err := ruleIndex(rs, id)
+	if err != nil {
+		return Rule{}, err
+	}
+	return rs[i], nil
+}
+
 // RemoveRule deletes one rule, named by its id or a prefix of 4 or more
 // characters. A prefix that names more than one rule is refused, and nothing
 // is removed (audit 2026-12-07 F-027: it removed every rule it matched).

@@ -116,12 +116,16 @@ func StructureRuleAuto(id string, auto bool) Change {
 	}
 	return Change{
 		Command: "ssh structure rules set", Args: args, NoSnapshot: true,
-		Effects: func(paths.Paths) ([]string, error) {
+		Effects: func(p paths.Paths) ([]string, error) {
+			r, err := structure.FindRule(p, id)
+			if err != nil {
+				return nil, err
+			}
 			verb := "disables"
 			if auto {
 				verb = "enables"
 			}
-			return []string{verb + " auto-apply for rule " + id + " (still snapshotted when it runs)"}, nil
+			return []string{verb + " auto-apply for rule " + r.ID + " (still snapshotted when it runs)"}, nil
 		},
 		Run: func(p paths.Paths, out io.Writer) error {
 			return structure.SetRuleAuto(p, id, auto)
@@ -133,8 +137,12 @@ func StructureRuleAuto(id string, auto bool) Change {
 func StructureRuleRemove(id string) Change {
 	return Change{
 		Command: "ssh structure rules remove", Args: []string{id}, NoSnapshot: true,
-		Effects: func(paths.Paths) ([]string, error) {
-			return []string{"removes purpose rule " + id + "; keys already moved stay where they are"}, nil
+		Effects: func(p paths.Paths) ([]string, error) {
+			r, err := structure.FindRule(p, id)
+			if err != nil {
+				return nil, err
+			}
+			return []string{"removes purpose rule " + r.ID + "; keys already moved stay where they are"}, nil
 		},
 		Run: func(p paths.Paths, out io.Writer) error {
 			return structure.RemoveRule(p, id)

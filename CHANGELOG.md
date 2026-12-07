@@ -62,7 +62,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The `.env` that `authama init` writes is corrected.** It said `make perms` repairs permissions, a target that does not exist (`authama doctor --fix` does), and that the pre-0.1.1 `SSH_MANAGER_*` and `SSHMGR_*` names were still honoured; they are not read, and `authama settings validate` names each one. `.env-example` carries the same text.
 
-- **`ssh structure rules remove` and `rules set` refuse a shortened id that fits several rules** (behaviour change). A prefix of four or more characters made `remove` delete every rule that started with it, and `set --auto` change the first one; now a prefix that fits more than one rule is refused with the ids it fits, and nothing changes.
+- **`ssh structure rules remove` and `rules set` refuse a shortened id that fits several rules** (behaviour change). A prefix of four or more characters made `remove` delete every rule that started with it, and `set --auto` change the first one; now a prefix that fits more than one rule is refused with the ids it fits, and nothing changes. The refusal comes before `rules remove` asks for confirmation and before the web UI previews either change, and the confirmation and preview name the rule by its whole id.
 
 - **`ssh service remove` takes `-y`.** Its docs showed `[-y]`, but it accepted only `--yes`, the one `--yes` of 53 without the shorthand.
 

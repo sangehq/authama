@@ -58,3 +58,25 @@ func TestSetRuleAutoRefusesAnAmbiguousPrefix(t *testing.T) {
 		t.Fatalf("after abcd2: %+v", rs)
 	}
 }
+
+// FindRule answers as RemoveRule and SetRuleAuto do, so callers can refuse an
+// ambiguous id before asking for confirmation or previewing (audit 2026-12-07
+// F-035).
+func TestFindRuleNamesOneRuleOrRefuses(t *testing.T) {
+	p := home(t, "")
+	if err := saveRules(p, []Rule{
+		{ID: "abcd1111", NameGlob: "a*", Tool: "git"},
+		{ID: "abcd2222", NameGlob: "b*", Tool: "git"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FindRule(p, "abcd"); err == nil || !strings.Contains(err.Error(), "abcd1111") {
+		t.Fatalf("FindRule(abcd) = %v, want an error naming the rules", err)
+	}
+	if _, err := FindRule(p, "zzzz"); err == nil {
+		t.Fatal("FindRule found a rule that does not exist")
+	}
+	if r, err := FindRule(p, "abcd2"); err != nil || r.ID != "abcd2222" {
+		t.Fatalf("FindRule(abcd2) = %+v, %v", r, err)
+	}
+}
