@@ -12,9 +12,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (behaviour change). Before switching an origin, `ssh git` proves the new URL with `git ls-remote`.
   That ran inside the checkout, so the checkout's `.git/config` applied: a planted `url.*.insteadOf`
   pointing at an `ext::` transport ran a command, once for every checkout probed. The probe now runs
-  from an empty directory with `protocol.ext.allow=never`, so only your global and system git config
-  apply. Upgrade note: a URL rewrite set in one checkout's own config, rather than your global config,
-  no longer applies to the probe.
+  from an empty directory with `protocol.ext.allow=never`, so a checkout's own config never applies;
+  your global and system config, and any `GIT_DIR` or `GIT_CONFIG_*` you set in the environment,
+  still do. Upgrade note: settings that applied only inside a checkout no longer reach the probe. That
+  covers a checkout's own URL rewrites, `credential.helper` and `http.*` settings, and global settings
+  included with `includeIf "gitdir:…"`. If you choose credentials or rewrites per directory that way,
+  `ssh git` reports that the new URL does not authenticate; move the setting to your global config
+  unconditionally. An `ext::` transport is refused even when your own config allows it.
 
 ### Changed
 

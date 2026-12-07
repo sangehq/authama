@@ -248,3 +248,31 @@ func TestLsRemoteIgnoresTheCheckoutsOwnConfig(t *testing.T) {
 		t.Fatal("the checkout's own config made the probe run a command")
 	}
 }
+
+// The probe refuses an ext:: transport even when the user's own global config
+// allows it and rewrites to it: the probe proves a GitHub URL, and nothing it
+// needs runs a command as its transport (audit 2026-12-07 F-030).
+func TestLsRemoteRefusesTheExtTransport(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	root := t.TempDir()
+	global := filepath.Join(root, "gitconfig")
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	marker := filepath.Join(root, "ran")
+	payload := filepath.Join(root, "payload.sh")
+	if err := os.WriteFile(payload, []byte("#!/bin/sh\ntouch '"+marker+"'\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range [][2]string{{"protocol.ext.allow", "always"}, {"url.ext::" + payload + " #.insteadOf", "file:///planted/"}} {
+		if out, err := exec.Command("git", "config", "--file", global, kv[0], kv[1]).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	var g Exec
+	_ = g.LsRemote(t.TempDir(), "file:///planted/x.git")
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the probe ran an ext:: transport")
+	}
+}

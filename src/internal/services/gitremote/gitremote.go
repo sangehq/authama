@@ -182,7 +182,7 @@ func (e Exec) Origin(dir string) (string, error) {
 }
 
 // LsRemote proves url answers. It runs outside the checkout, in an empty directory that git
-// cannot climb out of, so only the user's global and system config apply: a checkout's own
+// cannot climb out of, so a checkout's own config never applies: a checkout's own
 // .git/config (a url.insteadOf to an ext:: transport, a credential.helper) would otherwise choose
 // what runs for every checkout `ssh git` probes (audit 2026-12-07 F-030). dir names the checkout
 // in errors only.
@@ -191,7 +191,7 @@ func (e Exec) LsRemote(dir, url string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(empty)
+	defer func() { _ = os.RemoveAll(empty) }()
 	_, err = e.runEnv(empty, 45*time.Second, []string{"GIT_CEILING_DIRECTORIES=" + filepath.Dir(empty)},
 		"-c", "protocol.ext.allow=never", "ls-remote", "--heads", "--", url)
 	return err
