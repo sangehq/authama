@@ -603,7 +603,7 @@ func bundleRestoreSpec(f url.Values, h home, retain int) (jobSpec, error) {
 		what: []string{
 			"checks the signature next to it (" + b + ".sig), if any, against bundle_signers: a bundle changed after it was signed is refused",
 			"decrypts " + b + " with the identity in AUTHAMA_AGE_IDENTITY_FILE, which cannot have a passphrase here",
-			"refuses it, writing nothing, if its manifest sets SSH options that could redirect or weaken connections; " +
+			"refuses it, writing nothing, if it sets SSH options that could redirect or weaken connections or sends a token to another host; " +
 				"a bundle you made yourself is restored with `authama ssh restore " + b + " --allow-risky-options`",
 			"lays its keys and config-home files back over what is there, snapshotting ~/.ssh first",
 			"then sets every mode right and renders ~/.ssh/config",

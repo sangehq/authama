@@ -187,13 +187,19 @@ func newStructureRulesRemoveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := confirmChange(c, "remove rule "+args[0], yes); err != nil {
+			// An id that names no rule, or several, is refused before asking
+			// (audit 2026-12-07 F-035).
+			r, err := structure.FindRule(p, args[0])
+			if err != nil {
+				return err
+			}
+			if err := confirmChange(c, "remove rule "+r.ID, yes); err != nil {
 				return err
 			}
 			if err := structure.RemoveRule(p, args[0]); err != nil {
 				return err
 			}
-			say(c, "removed rule %s", args[0])
+			say(c, "removed rule %s", r.ID)
 			return nil
 		},
 	}

@@ -266,18 +266,7 @@ func (d Doc) Risky() []manifest.RiskyOption {
 func (d Doc) riskyContent() []manifest.RiskyOption {
 	var r []manifest.RiskyOption
 	if len(d.Providers) > 0 {
-		redirects, err := providers.RedirectsIn(d.Providers)
-		if err != nil {
-			r = append(r, manifest.RiskyOption{Where: "providers.json", Key: "providers", Value: "?", Why: "does not parse, so where it sends tokens cannot be shown"})
-		}
-		for _, rd := range redirects {
-			token := rd.TokenEnv
-			if token == "" {
-				token = "its token"
-			}
-			r = append(r, manifest.RiskyOption{Where: "providers.json", Key: rd.Name, Value: rd.Dest,
-				Why: "sends " + token + " to this host, which this build's catalog does not"})
-		}
+		r = append(r, providers.RiskyIn(d.Providers)...)
 	}
 	if len(d.Settings) > 0 {
 		var top map[string]json.RawMessage

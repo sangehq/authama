@@ -208,3 +208,71 @@ func TestStatusSaysWhereEachProfileCameFrom(t *testing.T) {
 		t.Errorf("an owner nothing maps resolved to %q (%s)", r.Profile, r.ProfileFrom)
 	}
 }
+
+// A checkout's own .git/config must not choose what the authentication probe runs: `ssh git`
+// probes many checkouts, and a planted url.insteadOf to an ext:: transport would run a command
+// in each (audit 2026-12-07 F-030). The user's global config still applies.
+func TestLsRemoteIgnoresTheCheckoutsOwnConfig(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	root := t.TempDir()
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(root, "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	run := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+
+	// A reachable repository, so the probe is shown to work at all.
+	bare := filepath.Join(root, "remote.git")
+	run("init", "-q", "--bare", bare)
+	var g Exec
+	checkout := filepath.Join(root, "checkout")
+	run("init", "-q", checkout)
+	if err := g.LsRemote(checkout, "file://"+bare); err != nil {
+		t.Fatalf("probing a reachable repository: %v", err)
+	}
+
+	marker := filepath.Join(root, "ran")
+	payload := filepath.Join(root, "payload.sh")
+	if err := os.WriteFile(payload, []byte("#!/bin/sh\ntouch '"+marker+"'\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	run("-C", checkout, "config", "protocol.ext.allow", "always")
+	run("-C", checkout, "config", "url.ext::"+payload+" #.insteadOf", "file:///planted/")
+	_ = g.LsRemote(checkout, "file:///planted/x.git")
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the checkout's own config made the probe run a command")
+	}
+}
+
+// The probe refuses an ext:: transport even when the user's own global config
+// allows it and rewrites to it: the probe proves a GitHub URL, and nothing it
+// needs runs a command as its transport (audit 2026-12-07 F-030).
+func TestLsRemoteRefusesTheExtTransport(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	root := t.TempDir()
+	global := filepath.Join(root, "gitconfig")
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	marker := filepath.Join(root, "ran")
+	payload := filepath.Join(root, "payload.sh")
+	if err := os.WriteFile(payload, []byte("#!/bin/sh\ntouch '"+marker+"'\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range [][2]string{{"protocol.ext.allow", "always"}, {"url.ext::" + payload + " #.insteadOf", "file:///planted/"}} {
+		if out, err := exec.Command("git", "config", "--file", global, kv[0], kv[1]).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	var g Exec
+	_ = g.LsRemote(t.TempDir(), "file:///planted/x.git")
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the probe ran an ext:: transport")
+	}
+}

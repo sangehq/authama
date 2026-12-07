@@ -30,6 +30,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/brand"
 	"github.com/sangehq/authama/src/internal/core/manifest"
+	"github.com/sangehq/authama/src/internal/core/providers"
 	"github.com/sangehq/authama/src/internal/core/renderer"
 )
 
@@ -271,12 +272,21 @@ func (b *Bundler) writeTarGz(w io.Writer) ([]string, error) {
 	profiles := filepath.Join(b.sshDir, b.keyRoot)
 	if fi, err := os.Stat(profiles); err == nil && fi.IsDir() {
 		var paths []string
-		_ = filepath.WalkDir(profiles, func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
+		// A folder or file that cannot be read fails the bundle: leaving it
+		// out would write a bundle, perhaps the only copy, without those keys
+		// and say nothing (audit 2026-12-07 A3).
+		if err := filepath.WalkDir(profiles, func(p string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() {
 				paths = append(paths, p)
 			}
 			return nil
-		})
+		}); err != nil {
+			closeAll(tw, gz)
+			return nil, fmt.Errorf("reading the key folders: %w", err)
+		}
 		sort.Strings(paths)
 		for _, p := range paths {
 			under, _ := filepath.Rel(profiles, p)
@@ -399,7 +409,8 @@ type Opened struct {
 	risky   []manifest.RiskyOption
 }
 
-// Risky lists the SSH options in the bundle's manifest that could redirect or
+// Risky lists the SSH options in the bundle's manifest, and the providers.json
+// entries, that could redirect or
 // weaken connections (audit A-SEC-13).
 func (o *Opened) Risky() []manifest.RiskyOption { return o.risky }
 
@@ -418,12 +429,18 @@ func (b *Bundler) Open(bundlePath, identityFile string) (*Opened, error) {
 	}
 	o := &Opened{members: members}
 	for _, m := range members {
-		if m.name != configPrefix+"manifest.json" {
-			continue
+		switch m.name {
+		case configPrefix + "manifest.json":
+			// One that does not parse is refused by LayDown, after every
+			// member is vetted, so the refusal names a forged member first.
+			r, _ := manifest.RiskyOptionsInJSON(m.data)
+			o.risky = append(o.risky, r...)
+		case configPrefix + "providers.json":
+			// A provider entry decides which host gets a token: one that
+			// sends it where this build's catalog does not is refused the
+			// same way (audit 2026-12-07 A1).
+			o.risky = append(o.risky, providers.RiskyIn(m.data)...)
 		}
-		// One that does not parse is refused by LayDown, after every
-		// member is vetted, so the refusal names a forged member first.
-		o.risky, _ = manifest.RiskyOptionsInJSON(m.data)
 	}
 	return o, nil
 }
@@ -454,7 +471,7 @@ func (b *Bundler) LayDown(o *Opened, fingerprintOf func(string) (string, error))
 // RiskyError is the refusal of a bundle holding risky SSH options: each one,
 // why it is risky, and how to restore it anyway.
 func RiskyError(risky []manifest.RiskyOption) error {
-	lines := []string{"refusing bundle: its manifest sets SSH options that could redirect or weaken your connections:"}
+	lines := []string{"refusing bundle: it sets SSH options that could redirect or weaken your connections, or sends a token to a host this build does not:"}
 	for _, r := range risky {
 		lines = append(lines, "  "+r.String())
 	}

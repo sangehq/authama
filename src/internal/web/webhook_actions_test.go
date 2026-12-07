@@ -9,7 +9,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/sangehq/authama/src/internal/services/history"
 	"github.com/sangehq/authama/src/internal/util/envnames"
 )
 
@@ -29,7 +31,7 @@ func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	s, _, _ := newTestServer(t)
+	s, p, _ := newTestServer(t)
 	c := signIn(t, s)
 	if rec := c.change("/webhooks/add", url.Values{"name": {"ops"}, "url": {srv.URL + "/hook"}}); rec.Code != http.StatusOK {
 		t.Fatalf("add: %d\n%.1500s", rec.Code, rec.Body.String())
@@ -60,6 +62,22 @@ func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 	if rec := c.change("/webhooks/enable", url.Values{"name": {"ops"}}); rec.Code != http.StatusOK {
 		t.Fatalf("enable: %d", rec.Code)
 	}
+	// One operation after the webhook was added, so Deliver has an event to
+	// send.
+	hs, err := history.Open(p.HistoryDB())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().UTC().Add(2 * time.Second).Format(history.TimeFormat)
+	op := history.Op{OpID: "deliver-me", StartedAt: at, FinishedAt: at, Command: "ssh doctor", Source: "cli",
+		Result: history.ResultOK}
+	if err := hs.Begin(&op); err != nil {
+		t.Fatal(err)
+	}
+	if err := hs.Finish(&op); err != nil {
+		t.Fatal(err)
+	}
+	_ = hs.Close()
 	before := hits.Load()
 	rec = c.change("/webhooks/deliver", url.Values{})
 	body = html.UnescapeString(rec.Body.String())
@@ -67,7 +85,12 @@ func TestTheWebhookTestAndDeliverActionsReachTheEndpoint(t *testing.T) {
 		t.Fatalf("deliver: %d\n%.1500s", rec.Code, body)
 	}
 	// Deliver reports each endpoint's count, and that count is what the
-	// endpoint received.
+	// endpoint received. The operation filed above is the one event to
+	// send, so at least one is sent: a count of 0 matching 0 hits would
+	// prove nothing (audit 2026-12-07 F-032).
+	if sent := hits.Load() - before; sent < 1 {
+		t.Fatalf("deliver sent the endpoint nothing; the test needs an event to deliver:\n%.1500s", body)
+	}
 	if want := "ops: sent " + strconv.Itoa(int(hits.Load()-before)); !strings.Contains(body, want) {
 		t.Fatalf("deliver did not report %q:\n%.1500s", want, body)
 	}

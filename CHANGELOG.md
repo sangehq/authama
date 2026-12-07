@@ -6,6 +6,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- **`ssh git` no longer lets a checkout's own git config choose what its authentication probe runs**
+  (behaviour change). Before switching an origin, `ssh git` proves the new URL with `git ls-remote`.
+  That ran inside the checkout, so the checkout's `.git/config` applied: a planted `url.*.insteadOf`
+  pointing at an `ext::` transport ran a command, once for every checkout probed. The probe now runs
+  from an empty directory with `protocol.ext.allow=never`, so a checkout's own config never applies;
+  your global and system config, and any `GIT_DIR` or `GIT_CONFIG_*` you set in the environment,
+  still do. Upgrade note: settings that applied only inside a checkout no longer reach the probe. That
+  covers a checkout's own URL rewrites, `credential.helper` and `http.*` settings, and global settings
+  included with `includeIf "gitdir:…"`. If you choose credentials or rewrites per directory that way,
+  `ssh git` reports that the new URL does not authenticate; move the setting to your global config
+  unconditionally. An `ext::` transport is refused even when your own config allows it.
+- **`ssh restore` refuses a bundle whose `providers.json` sends a token to another host** (behaviour
+  change). A bundle does not prove who made it, and `restore` laid down its `providers.json` unchecked,
+  so a forged bundle could point `github` at a host that collects `GH_TOKEN`. It now refuses an entry
+  that sends a token where this build's catalog does not, or a `providers.json` that does not parse,
+  naming each, as `setup import` already did and as it refuses risky SSH options. Upgrade note: a
+  bundle of your own that carries such an entry needs `--allow-risky-options`.
+
 ### Changed
 
 - **`make ci` checks for known vulnerabilities.** A new `make vuln` target runs govulncheck (pinned to v1.10.0) over authama's code, and `make ci`, which both test checks run, now includes it. It reports a vulnerable dependency only when authama's own calls reach the vulnerable code, and it needs the network (vuln.go.dev).
@@ -42,6 +62,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`ssh bundle` fails on a key folder it cannot read.** It left an unreadable folder under
+  `~/.ssh/profiles` out of the bundle and said nothing, so a bundle that may be the only copy of your
+  keys could be missing some. It now stops, names the folder, and writes no bundle.
 - **A setup import that fails writing its config files puts back what it wrote.** If writing one of the files it merges (the manifest, `providers.json`, `tokens.json` or `authama.json`) failed (a full disk, a file it may not replace), the ones written before it stayed replaced, leaving the config half old and half new; they are now restored, and a file the import created is removed. An import also stops when it cannot read whether one of those files exists. The later steps (the inventory and the `.env`) are unchanged.
 
 - **One caller's bad API tokens no longer lock out valid ones from the same address.** After 10 bad tokens from an address, every request from it was refused for a minute, valid token or not; behind the proxy the API docs prescribe, every caller shares that address. Now only bad tokens are refused; valid ones get in, and a request from that address with no token at all is answered 401 rather than 429.
@@ -52,7 +75,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The `.env` that `authama init` writes is corrected.** It said `make perms` repairs permissions, a target that does not exist (`authama doctor --fix` does), and that the pre-0.1.1 `SSH_MANAGER_*` and `SSHMGR_*` names were still honoured; they are not read, and `authama settings validate` names each one. `.env-example` carries the same text.
 
-- **`ssh structure rules remove` and `rules set` refuse a shortened id that fits several rules** (behaviour change). A prefix of four or more characters made `remove` delete every rule that started with it, and `set --auto` change the first one; now a prefix that fits more than one rule is refused with the ids it fits, and nothing changes.
+- **`ssh structure rules remove` and `rules set` refuse a shortened id that fits several rules** (behaviour change). A prefix of four or more characters made `remove` delete every rule that started with it, and `set --auto` change the first one; now a prefix that fits more than one rule is refused with the ids it fits, and nothing changes. The refusal comes before `rules remove` asks for confirmation and before the web UI previews either change, and the confirmation and preview name the rule by its whole id.
 
 - **`ssh service remove` takes `-y`.** Its docs showed `[-y]`, but it accepted only `--yes`, the one `--yes` of 53 without the shorthand.
 

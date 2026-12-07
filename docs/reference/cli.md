@@ -3841,7 +3841,8 @@ Restore keys + state from an encrypted bundle (see bundle).
 The bundle is decrypted and checked before anything is written. A bundle whose
 manifest sets SSH options that could redirect or weaken connections (a ControlPath
 or IdentityAgent outside ~/.ssh and $XDG_RUNTIME_DIR, ForwardAgent or
-StrictHostKeyChecking no for every host) is refused, naming each one: a bundle does
+StrictHostKeyChecking no for every host), or whose providers.json sends a token to a host
+this build's catalog does not, is refused, naming each one: a bundle does
 not prove who made it. Pass --allow-risky-options to restore one you made yourself.
 
 A bundle written with --sign-key has a signature, <bundle>.sig, next to it. It is
@@ -3862,7 +3863,7 @@ Examples:
 Flags:
 
 ```
-      --allow-risky-options[=true|false]   restore a bundle whose manifest sets SSH options that could redirect or weaken connections (you made it yourself)
+      --allow-risky-options[=true|false]   restore a bundle that sets SSH options that could redirect or weaken connections, or sends a token to another host (you made it yourself)
   -i, --identity string                    age identity file (else $AUTHAMA_AGE_IDENTITY_FILE)
       --require-signature[=true|false]     refuse the file unless <file>.sig is a good signature by a trusted signer
       --signers string                     trusted signers, allowed_signers lines (else bundle_signers in the config home)
