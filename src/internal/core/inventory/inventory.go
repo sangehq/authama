@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 )
@@ -162,6 +163,24 @@ func Load(path string) (*Inventory, error) {
 // The inventory and key-events.json are two files, so the pair is written
 // through a journal (saveEvents): the inventory's rename is the commit point,
 // and Load reads whichever events go with the inventory on disk.
+// FingerprintsByPath returns the inventory's fingerprints ordered by the key's
+// path, then by fingerprint, so a report lists keys the same way every run (a
+// Go map has no order of its own).
+func (inv *Inventory) FingerprintsByPath() []string {
+	fps := make([]string, 0, len(inv.Keys))
+	for fp := range inv.Keys {
+		fps = append(fps, fp)
+	}
+	sort.Slice(fps, func(i, j int) bool {
+		a, b := inv.Keys[fps[i]], inv.Keys[fps[j]]
+		if a.Path != b.Path {
+			return a.Path < b.Path
+		}
+		return fps[i] < fps[j]
+	})
+	return fps
+}
+
 func (inv *Inventory) Save(path string) error {
 	b, err := json.MarshalIndent(inv, "", "  ")
 	if err != nil {

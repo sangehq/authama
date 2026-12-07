@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -124,18 +123,7 @@ func auditReport(p paths.Paths, m *manifest.Manifest, now time.Time, notify bool
 // sortedByPath returns inventory fingerprints ordered by (path, fingerprint) for
 // stable output (a Go map has no insertion order to mirror v1's).
 func sortedByPath(inv *inventory.Inventory) []string {
-	fps := make([]string, 0, len(inv.Keys))
-	for fp := range inv.Keys {
-		fps = append(fps, fp)
-	}
-	sort.Slice(fps, func(i, j int) bool {
-		pi, pj := inv.Keys[fps[i]].Path, inv.Keys[fps[j]].Path
-		if pi != pj {
-			return pi < pj
-		}
-		return fps[i] < fps[j]
-	})
-	return fps
+	return inv.FingerprintsByPath()
 }
 
 func recentAudit(path string, n int) []string {
