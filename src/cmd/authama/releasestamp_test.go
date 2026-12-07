@@ -50,6 +50,11 @@ func TestReleaseBuildsStampACleanVersion(t *testing.T) {
 			t.Errorf("make ci does not run %s", gate)
 		}
 	}
+	// vuln runs inside the required test checks, so an unpinned govulncheck
+	// would let a new release of it fail every pull request with no commit here.
+	if !regexp.MustCompile(`(?m)^GOVULNCHECK \?= \S+@v\d+\.\d+\.\d+\s*$`).Match(mk) {
+		t.Error("Makefile's GOVULNCHECK is not pinned to a vX.Y.Z release")
+	}
 	if _, err := os.Stat(filepath.Join(top, "third-party-notices-go.md")); err != nil {
 		t.Errorf("third-party-notices-go.md is missing: %v", err)
 	}

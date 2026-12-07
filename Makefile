@@ -111,12 +111,14 @@ notices-check: ## fail if third-party-notices-go.md is stale (a dependency added
 # database (vuln.go.dev): govulncheck reports a module only when a vulnerable
 # function is reachable from authama's own calls, so it fails on what matters
 # rather than on every advisory a dependency has ever had. Dependabot bumps
-# versions; this is the check that says whether a bump was needed. It runs the
-# latest release through `go run`, so neither CI nor a fresh checkout has to
-# install anything. GOVULNCHECK=... overrides. It needs the network: in the
-# Claude sandbox, whose certificate check blocks vuln.go.dev, run it in a
-# terminal instead.
-GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@latest
+# versions; this is the check that says whether a bump was needed. It runs a
+# pinned release through `go run`, so neither CI nor a fresh checkout has to
+# install anything, and a new govulncheck release cannot turn the required test
+# checks red on its own (every other tool here is pinned too); move the pin by
+# hand to the version `curl -s https://proxy.golang.org/golang.org/x/vuln/@latest`
+# names. GOVULNCHECK=... overrides. It needs the network: in the Claude sandbox,
+# whose certificate check blocks vuln.go.dev, run it in a terminal instead.
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 vuln: ## fail on a known vulnerability reachable from authama's code (govulncheck; needs vuln.go.dev)
 	$(GO) run $(GOVULNCHECK) ./...
