@@ -114,8 +114,9 @@ on with `ssh structure rules set <id> --auto`. Auto-apply requires confidence 1.
 move is skipped unless sange is on `PATH`.
 
 `ssh structure rules list` shows each rule with its id. `ssh structure rules remove <id>` forgets a rule, after asking
-(`-y` skips the question); it moves no key. The id may be shortened to its first four or more characters, as long as no
-other rule starts the same way; a shortened id that fits several rules is refused, and the error lists them.
+(`-y` skips the question); it moves no key. Here and in `rules set`, the id may be shortened to its first four or more
+characters, as long as no other rule starts the same way; a shortened id that fits several rules is refused, and the
+error lists them.
 
 ## Installing the background job
 
