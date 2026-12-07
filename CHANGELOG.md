@@ -10,7 +10,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **`make ci` checks for known vulnerabilities.** A new `make vuln` target runs govulncheck (pinned to v1.10.0) over authama's code, and `make ci`, which both test checks run, now includes it. It reports a vulnerable dependency only when authama's own calls reach the vulnerable code, and it needs the network (vuln.go.dev).
 - **Dependencies:** the MCP Go SDK moves to 1.9.0 and modernc.org/sqlite to 1.64.0.
-
 - **The docs cover the revocation checklist and choosing several keys everywhere they apply.** The README's documentation index gains the `ssh tool` and `ssh service` pages, which it had left out; the feature catalog lists `checklist` and the several-key forms of `key revoke` and `key delete`; the key lifecycle page says how to revoke many keys and where to see what is left; and the token page links each token's checklist.
 - **`docs/tools/serve.md` says the Tabler set is shared with sange and imprimatur.** Its "Updating Tabler" section now says a bump starts in sange's `vendor.md` and is made in all three together, and names the tests that fail on drift; `make tabler-update` on its own would put authama out of step.
 - **Dependencies:** `github.com/fsnotify/fsnotify` 1.9.0 to 1.10.1, `modernc.org/sqlite` 1.62.0 to 1.63.0, and the
@@ -43,11 +42,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- **A setup import that fails part way puts back what it wrote.** If writing one of the config files failed (a full disk, a file it may not replace), the files written before it stayed replaced, leaving the config half old and half new; they are now restored, and a file the import created is removed.
+- **A setup import that fails writing its config files puts back what it wrote.** If writing one of the files it merges (the manifest, `providers.json`, `tokens.json` or `authama.json`) failed (a full disk, a file it may not replace), the ones written before it stayed replaced, leaving the config half old and half new; they are now restored, and a file the import created is removed. An import also stops when it cannot read whether one of those files exists. The later steps (the inventory and the `.env`) are unchanged.
 
-- **One caller's bad API tokens no longer lock out valid ones from the same address.** After 10 bad tokens from an address, every request from it was refused for a minute, valid token or not; behind the proxy the API docs prescribe, every caller shares that address. Now only bad tokens are refused; valid ones get in.
+- **One caller's bad API tokens no longer lock out valid ones from the same address.** After 10 bad tokens from an address, every request from it was refused for a minute, valid token or not; behind the proxy the API docs prescribe, every caller shares that address. Now only bad tokens are refused; valid ones get in, and a request from that address with no token at all is answered 401 rather than 429.
 
 - **`token alias install` and `remove` edit a linked shell startup file through its link.** When `~/.zshrc` (or the file `--file` names) was a link to a dotfiles copy, they replaced the link with a regular file, so the dotfiles copy silently stopped changing. They now write the file the link points at, keep the backup beside the link, and refuse a link to nothing, as the credential-file writers already did.
+
+- **Two changes to the revocation checklist, or to the export schedules, at once no longer lose one.** `checklists.json` and `exports/schedules.json` were rewritten without a lock, so two commands, or the web UI and a command, changing them together could each overwrite the other's change. Both now take a file lock beside the file, as the API-token store does.
+
+- **The `.env` that `authama init` writes is corrected.** It said `make perms` repairs permissions, a target that does not exist (`authama doctor --fix` does), and that the pre-0.1.1 `SSH_MANAGER_*` and `SSHMGR_*` names were still honoured; they are not read, and `authama settings validate` names each one. `.env-example` carries the same text.
 
 - **`ssh service remove` takes `-y`.** Its docs showed `[-y]`, but it accepted only `--yes`, the one `--yes` of 53 without the shorthand.
 
