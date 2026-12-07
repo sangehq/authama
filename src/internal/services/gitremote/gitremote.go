@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -146,7 +147,11 @@ func Use(g Git, m *manifest.Manifest, dir, mode, profile string, dryRun bool) (C
 // Exec is Git through the git binary.
 type Exec struct{}
 
-func (Exec) run(dir string, timeout time.Duration, args ...string) (string, error) {
+func (e Exec) run(dir string, timeout time.Duration, args ...string) (string, error) {
+	return e.runEnv(dir, timeout, nil, args...)
+}
+
+func (Exec) runEnv(dir string, timeout time.Duration, env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	// The checkout is where git runs, never an argument it could read as an
@@ -159,6 +164,7 @@ func (Exec) run(dir string, timeout time.Duration, args ...string) (string, erro
 	if os.Getenv("GIT_SSH_COMMAND") == "" {
 		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
+	cmd.Env = append(cmd.Env, env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%v: %s", err, lastLine(string(out)))
@@ -175,8 +181,19 @@ func (e Exec) Origin(dir string) (string, error) {
 	return e.run(dir, 10*time.Second, "remote", "get-url", "origin")
 }
 
+// LsRemote proves url answers. It runs outside the checkout, in an empty directory that git
+// cannot climb out of, so only the user's global and system config apply: a checkout's own
+// .git/config (a url.insteadOf to an ext:: transport, a credential.helper) would otherwise choose
+// what runs for every checkout `ssh git` probes (audit 2026-12-07 F-030). dir names the checkout
+// in errors only.
 func (e Exec) LsRemote(dir, url string) error {
-	_, err := e.run(dir, 45*time.Second, "ls-remote", "--heads", "--", url)
+	empty, err := os.MkdirTemp("", "authama-ls-remote-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(empty)
+	_, err = e.runEnv(empty, 45*time.Second, []string{"GIT_CEILING_DIRECTORIES=" + filepath.Dir(empty)},
+		"-c", "protocol.ext.allow=never", "ls-remote", "--heads", "--", url)
 	return err
 }
 

@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- **`ssh git` no longer lets a checkout's own git config choose what its authentication probe runs**
+  (behaviour change). Before switching an origin, `ssh git` proves the new URL with `git ls-remote`.
+  That ran inside the checkout, so the checkout's `.git/config` applied: a planted `url.*.insteadOf`
+  pointing at an `ext::` transport ran a command, once for every checkout probed. The probe now runs
+  from an empty directory with `protocol.ext.allow=never`, so only your global and system git config
+  apply. Upgrade note: a URL rewrite set in one checkout's own config, rather than your global config,
+  no longer applies to the probe.
+
 ### Changed
 
 - **`make ci` checks for known vulnerabilities.** A new `make vuln` target runs govulncheck (pinned to v1.10.0) over authama's code, and `make ci`, which both test checks run, now includes it. It reports a vulnerable dependency only when authama's own calls reach the vulnerable code, and it needs the network (vuln.go.dev).
