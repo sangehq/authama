@@ -113,6 +113,9 @@ live `~/.ssh`. The rendered `IdentityFile` for a tool key is `~/.ssh/profiles/to
 on with `ssh structure rules set <id> --auto`. Auto-apply requires confidence 1.0 and a complete plan; a git-signing
 move is skipped unless sange is on `PATH`.
 
+`ssh structure rules list` shows each rule with its id. `ssh structure rules remove <id>` forgets a rule, after asking
+(`-y` skips the question); it moves no key. The id may be shortened to its first four or more characters.
+
 ## Installing the background job
 
 The running server watches `~/.ssh` (including `profiles/`), every directory an `Include` contributes (including trees outside `~/.ssh`), the config home, `~/.gitconfig`, `~/.config/git` and
