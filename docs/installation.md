@@ -197,7 +197,7 @@ On Windows, add `authama completion powershell | Out-String | Invoke-Expression`
 to your PowerShell profile.
 
 `make` is the development front door: `make check` runs the same gate as CI
-(gofmt, build, vet, tests) plus lint. There is no bootstrap step.
+(gofmt, tidy, notices, build, vet, tests, govulncheck) plus lint. There is no bootstrap step.
 
 ## <a name="dev-container"></a>Dev container
 
