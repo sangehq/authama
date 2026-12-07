@@ -97,13 +97,35 @@ func SetRuleAuto(p paths.Paths, id string, auto bool) error {
 	if err != nil {
 		return err
 	}
-	for i := range rs {
-		if rs[i].ID == id || (len(id) >= 4 && strings.HasPrefix(rs[i].ID, id)) {
-			rs[i].AutoApply = auto
-			return saveRules(p, rs)
+	i, err := ruleIndex(rs, id)
+	if err != nil {
+		return err
+	}
+	rs[i].AutoApply = auto
+	return saveRules(p, rs)
+}
+
+// ruleIndex finds the one rule id names: its whole id, or a prefix of 4 or
+// more characters that fits no other rule. A prefix that fits several is
+// refused with the ids it fits (audit 2026-12-07 F-027, F-029).
+func ruleIndex(rs []Rule, id string) (int, error) {
+	var hits []string
+	at := -1
+	for i, r := range rs {
+		if r.ID == id {
+			return i, nil
+		}
+		if len(id) >= 4 && strings.HasPrefix(r.ID, id) {
+			hits, at = append(hits, r.ID), i
 		}
 	}
-	return fmt.Errorf("no rule %s", id)
+	switch len(hits) {
+	case 0:
+		return -1, fmt.Errorf("no rule %s", id)
+	case 1:
+		return at, nil
+	}
+	return -1, fmt.Errorf("%s names %d rules (%s); give more of the id", id, len(hits), strings.Join(hits, ", "))
 }
 
 // RemoveRule deletes one rule, named by its id or a prefix of 4 or more
