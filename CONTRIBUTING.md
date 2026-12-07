@@ -40,7 +40,7 @@ while developing, or use `--dev-root` to sandbox `~/.ssh` as well.
 
 ```sh
 make gates               # ci and lint-all, then e2e and e2e-web, in one go; stops at the first failure
-make check               # the CI gate plus lint: gofmt, build, vet, tests, govulncheck, golangci-lint
+make check               # the CI gate plus lint: gofmt, go mod tidy, notices, build, vet, tests, govulncheck, golangci-lint
 make vuln                # known vulnerabilities reachable from authama's code (govulncheck; needs the network)
 make ci-linux            # build, vet and tests inside a linux container (needs docker and the network)
 make lint-all            # lint every GOOS - one run only ever sees one
