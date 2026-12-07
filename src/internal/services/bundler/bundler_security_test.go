@@ -405,7 +405,11 @@ func TestRestoreAcceptsEverythingBundleWrites(t *testing.T) {
 		[]byte(renderer.ManagedHeader+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	mk(filepath.Join(cfg, "providers.json"))
+	// A providers.json this build writes: an empty catalog of overrides. Text
+	// that is not JSON is refused as a risk (A1), as setup import refuses it.
+	if err := os.WriteFile(filepath.Join(cfg, "providers.json"), []byte(`{"providers":{}}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	// Outside what bundle walks, so it must be neither bundled nor restored.
 	mk(filepath.Join(ssh, "authorized_keys"))
 

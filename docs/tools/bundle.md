@@ -81,6 +81,10 @@ each option, where it is and why:
 | `ForwardAgent` | it is anything but `no` in `global_options`, for every host |
 | `StrictHostKeyChecking` | it is `no` or `off` in `global_options`, for every host |
 
+It also refuses one whose `providers.json` sends a token to a host this build's catalog does not (an
+entry that replaces a built-in provider's host, or a new one that names a token), or that does not
+parse, as `setup import` does.
+
 If you set them yourself, `authama ssh restore <bundle> --allow-risky-options` restores it: the
 question before it writes lists the options, and the summary says which it laid down. The web UI has
 no such switch; it shows the refusal and the command. A manifest you edit by hand is not checked:

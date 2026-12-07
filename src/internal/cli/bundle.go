@@ -88,7 +88,8 @@ func newRestoreCmd() *cobra.Command {
 			"The bundle is decrypted and checked before anything is written. A bundle whose\n" +
 			"manifest sets SSH options that could redirect or weaken connections (a ControlPath\n" +
 			"or IdentityAgent outside ~/.ssh and $XDG_RUNTIME_DIR, ForwardAgent or\n" +
-			"StrictHostKeyChecking no for every host) is refused, naming each one: a bundle does\n" +
+			"StrictHostKeyChecking no for every host), or whose providers.json sends a token to a host\n" +
+			"this build's catalog does not, is refused, naming each one: a bundle does\n" +
 			"not prove who made it. Pass --allow-risky-options to restore one you made yourself.\n\n" +
 			"A bundle written with --sign-key has a signature, <bundle>.sig, next to it. It is\n" +
 			"checked first: a bundle changed after it was signed is refused. An unsigned bundle, or\n" +
@@ -136,7 +137,7 @@ func newRestoreCmd() *cobra.Command {
 				if !allowRisky {
 					return bundler.RiskyError(risky)
 				}
-				question += "\nIt sets these SSH options, which you allowed with --allow-risky-options:"
+				question += "\nIt sets these options, which you allowed with --allow-risky-options:"
 				for _, r := range risky {
 					question += "\n  " + r.String()
 				}
@@ -160,7 +161,7 @@ func newRestoreCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&identity, "identity", "i", "", "age identity file (else $AUTHAMA_AGE_IDENTITY_FILE)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
-	cmd.Flags().BoolVar(&allowRisky, "allow-risky-options", false, "restore a bundle whose manifest sets SSH options that could redirect or weaken connections (you made it yourself)")
+	cmd.Flags().BoolVar(&allowRisky, "allow-risky-options", false, "restore a bundle that sets SSH options that could redirect or weaken connections, or sends a token to another host (you made it yourself)")
 	verifyFlags(cmd, &requireSig, &signers)
 	return cmd
 }

@@ -19,6 +19,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   included with `includeIf "gitdir:…"`. If you choose credentials or rewrites per directory that way,
   `ssh git` reports that the new URL does not authenticate; move the setting to your global config
   unconditionally. An `ext::` transport is refused even when your own config allows it.
+- **`ssh restore` refuses a bundle whose `providers.json` sends a token to another host** (behaviour
+  change). A bundle does not prove who made it, and `restore` laid down its `providers.json` unchecked,
+  so a forged bundle could point `github` at a host that collects `GH_TOKEN`. It now refuses an entry
+  that sends a token where this build's catalog does not, or a `providers.json` that does not parse,
+  naming each, as `setup import` already did and as it refuses risky SSH options. Upgrade note: a
+  bundle of your own that carries such an entry needs `--allow-risky-options`.
 
 ### Changed
 
