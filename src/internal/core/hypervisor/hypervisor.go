@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // VM is one machine a hypervisor reports.
@@ -105,11 +106,9 @@ func run(cli string, timeout time.Duration, args ...string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, cli, args...)
-	// A CLI that leaves a child holding its output open (a helper daemon)
-	// would keep Output waiting after the kill; stop waiting a second later.
-	cmd.WaitDelay = time.Second
-	out, err := cmd.Output()
+	cmd := timedcmd.Command(ctx, cli, args...)
+	cmd.WaitDelay = time.Second // a page waits on this
+	out, err := cmd.WholeOutput()
 	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return out, fmt.Errorf("%s %s: %w after %s", cli, strings.Join(args, " "), ErrTimedOut, timeout)
 	}

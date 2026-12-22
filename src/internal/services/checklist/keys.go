@@ -15,6 +15,7 @@ import (
 	"github.com/sangehq/authama/src/internal/services/keysvc"
 	"github.com/sangehq/authama/src/internal/services/snapshots"
 	"github.com/sangehq/authama/src/internal/util/perms"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Groups a key's steps are shown under.
@@ -394,7 +395,7 @@ func agentFingerprints() (map[string]bool, bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "ssh-add", "-l", "-E", "sha256").Output()
+	out, err := timedcmd.Command(ctx, "ssh-add", "-l", "-E", "sha256").Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 {
 			return map[string]bool{}, true // the agent holds no keys

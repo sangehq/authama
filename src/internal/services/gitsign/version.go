@@ -3,10 +3,11 @@ package gitsign
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // MinGit is the oldest git that signs and verifies with SSH keys
@@ -32,7 +33,7 @@ func parseGitVersion(out string) (int, int, bool) {
 func CheckGit() error {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "version").Output()
+	out, err := timedcmd.Command(ctx, "git", "version").Output()
 	if err != nil {
 		return fmt.Errorf("git is not installed or did not run: SSH signing needs git %s or newer", MinGit)
 	}

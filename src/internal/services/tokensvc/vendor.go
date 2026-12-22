@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/sangehq/authama/src/internal/core/tokens"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // RepositorySnippet is the composer.json repositories entry a vendor
@@ -67,7 +67,7 @@ func HasComposerRepository(text []byte, url string) (bool, error) {
 var ComposerConfigRunner = func(dir string, args ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "composer", append([]string{"config", "--working-dir", dir}, args...)...)
+	cmd := timedcmd.Command(ctx, "composer", append([]string{"config", "--working-dir", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("composer config: %v: %s", err, strings.TrimSpace(string(out)))

@@ -29,6 +29,7 @@ import (
 	"github.com/sangehq/authama/src/internal/util/fs"
 	"github.com/sangehq/authama/src/internal/util/netcheck"
 	"github.com/sangehq/authama/src/internal/util/perms"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // knownHostsMode is owner-only. A trust store is not a public key file: it is the
@@ -91,7 +92,7 @@ func (s *Service) keyscan(host string, port int) []ScannedKey {
 	args = append(args, "--", host) // -- so a hostile hostname can't be an option
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	out, _ := exec.CommandContext(ctx, "ssh-keyscan", args...).Output()
+	out, _ := timedcmd.Command(ctx, "ssh-keyscan", args...).Output()
 	var keys []ScannedKey
 	for _, line := range strings.Split(string(out), "\n") {
 		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {

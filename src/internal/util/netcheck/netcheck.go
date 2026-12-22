@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // vpnPrefixes mark a tunnel/VPN interface. Heuristic; reachability to the host is
@@ -79,11 +81,16 @@ func SSHReachable(host string, port int, timeout time.Duration) bool {
 		args = append(args, "-o", o)
 	}
 	args = append(args, "-p", strconv.Itoa(port), "--", host, "true")
-	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd := timedcmd.Command(ctx, "ssh", args...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
-	_ = cmd.Run()
+	err := cmd.Run()
 	errText := strings.ToLower(stderr.String())
+	if err != nil && ctx.Err() != nil {
+		// Stopped at the limit. ssh says this once the server has proved its
+		// host key, so a server that is only slow to authenticate did answer.
+		return strings.Contains(errText, "permanently added")
+	}
 	for _, m := range unreachableMarkers {
 		if strings.Contains(errText, m) {
 			return false

@@ -9,6 +9,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/core/authkeys"
 	"github.com/sangehq/authama/src/internal/util/envnames"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // removeScript is the remote read-modify-write of authorized_keys, run as one ssh
@@ -112,7 +113,7 @@ func (g GenericSSH) Deploy(t Target) DeployOutcome {
 	args = append(args, dest...)
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ssh-copy-id", args...)
+	cmd := timedcmd.Command(ctx, "ssh-copy-id", args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if t.Unattended != nil {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, t.Unattended, t.Unattended
@@ -159,7 +160,7 @@ func (g GenericSSH) deployOverSSH(t Target) DeployOutcome {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, prog, args[1:]...)
+	cmd := timedcmd.Command(ctx, prog, args[1:]...)
 	cmd.Stdin = strings.NewReader(strings.TrimSpace(t.PubkeyText) + "\n")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if t.Unattended != nil {
@@ -239,7 +240,7 @@ func runOK(timeout time.Duration, argv ...string) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	return exec.CommandContext(ctx, prog, argv[1:]...).Run() == nil
+	return timedcmd.Command(ctx, prog, argv[1:]...).Run() == nil
 }
 
 func runOutput(timeout time.Duration, argv ...string) (string, error) {
@@ -249,6 +250,6 @@ func runOutput(timeout time.Duration, argv ...string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, prog, argv[1:]...).Output()
+	out, err := timedcmd.Command(ctx, prog, argv[1:]...).Output()
 	return string(out), err
 }
