@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **authama builds with Go 1.27.5**, which fixes six vulnerabilities in the Go standard library that
+  authama's code reaches (GO-2026-7037, 7038, 7039, 7049, 7051 and 7052, in `net/http`,
+  `mime/multipart` and `encoding/json`). Most let a crafted request or response use excessive CPU or
+  memory.
 - **`ssh git` no longer lets a checkout's own git config choose what its authentication probe runs**
   (behaviour change). Before switching an origin, `ssh git` proves the new URL with `git ls-remote`.
   That ran inside the checkout, so the checkout's `.git/config` applied: a planted `url.*.insteadOf`
@@ -29,7 +33,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **`make ci` checks for known vulnerabilities.** A new `make vuln` target runs govulncheck (pinned to v1.10.0) over authama's code, and `make ci`, which both test checks run, now includes it. It reports a vulnerable dependency only when authama's own calls reach the vulnerable code, and it needs the network (vuln.go.dev).
-- **Dependencies:** the MCP Go SDK moves to 1.9.0 and modernc.org/sqlite to 1.64.0.
+- **Dependencies:** the MCP Go SDK moves to 1.9.1, `golang.org/x/crypto` to 0.62.0, `golang.org/x/sys` to 0.51.0
+  and modernc.org/sqlite to 1.64.0.
 - **The docs cover the revocation checklist and choosing several keys everywhere they apply.** The README's documentation index gains the `ssh tool` and `ssh service` pages, which it had left out; the feature catalog lists `checklist` and the several-key forms of `key revoke` and `key delete`; the key lifecycle page says how to revoke many keys and where to see what is left; and the token page links each token's checklist.
 - **`docs/tools/serve.md` says the Tabler set is shared with sange and imprimatur.** Its "Updating Tabler" section now says a bump starts in sange's `vendor.md` and is made in all three together, and names the tests that fail on drift; `make tabler-update` on its own would put authama out of step.
 - **Dependencies:** `github.com/fsnotify/fsnotify` 1.9.0 to 1.10.1, `modernc.org/sqlite` 1.62.0 to 1.63.0, and the
@@ -62,6 +67,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`ssh structure rules add`, `set` and `remove` no longer lose rules.** They changed the rules file
+  without authama's lock, so two at once, or one beside the web UI, could write back an old list and drop
+  the other's change. They now wait for a running authama command to finish, as other changes do,
+  and `authama history` lists them. `set` and `remove` change the rule they asked you about, even when you typed a shortened id, and `set`
+  refuses an id that fits no rule, or several, before it asks.
+- **`ssh git` and the GitHub and GitLab key calls stop at their time limit.** When the limit killed `git`,
+  `gh` or `glab` but a program it had started kept its output open, authama waited for as long as that
+  program lived. It now gives up 2 seconds after the limit. A call that succeeded still counts as a
+  success when a helper outlives it.
 - **`ssh bundle` fails on a key folder it cannot read.** It left an unreadable folder under
   `~/.ssh/profiles` out of the bundle and said nothing, so a bundle that may be the only copy of your
   keys could be missing some. It now stops, names the folder, and writes no bundle.

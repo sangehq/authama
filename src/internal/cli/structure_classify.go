@@ -126,6 +126,7 @@ func newStructureRulesAddCmd() *cobra.Command {
 			if err := confirmChange(c, "add a purpose rule for tool "+r.Tool, yes); err != nil {
 				return err
 			}
+			lockForMutation(p)
 			id, err := structure.AddRule(p, r)
 			if err != nil {
 				return err
@@ -160,13 +161,19 @@ func newStructureRulesSetCmd() *cobra.Command {
 			if !c.Flags().Changed("auto") {
 				return fmt.Errorf("set --auto or --auto=false")
 			}
-			if err := confirmChange(c, "change rule "+args[0], yes); err != nil {
+			// As in remove: refused before asking, and settled to one whole id.
+			r, err := structure.FindRule(p, args[0])
+			if err != nil {
 				return err
 			}
-			if err := structure.SetRuleAuto(p, args[0], auto); err != nil {
+			if err := confirmChange(c, "change rule "+r.ID, yes); err != nil {
 				return err
 			}
-			say(c, "updated rule %s", args[0])
+			lockForMutation(p)
+			if err := structure.SetRuleAuto(p, r.ID, auto); err != nil {
+				return err
+			}
+			say(c, "updated rule %s", r.ID)
 			return nil
 		},
 	}
@@ -196,7 +203,10 @@ func newStructureRulesRemoveCmd() *cobra.Command {
 			if err := confirmChange(c, "remove rule "+r.ID, yes); err != nil {
 				return err
 			}
-			if err := structure.RemoveRule(p, args[0]); err != nil {
+			lockForMutation(p)
+			// The whole id that was confirmed: a prefix could name another rule
+			// by the time the lock is free.
+			if err := structure.RemoveRule(p, r.ID); err != nil {
 				return err
 			}
 			say(c, "removed rule %s", r.ID)

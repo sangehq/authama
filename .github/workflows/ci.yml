@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          # The module declares its toolchain (go 1.27.0, toolchain go1.27.4, as
+          # The module declares its toolchain (a toolchain line in go.mod, as
           # sange and imprimatur do); golangci-lint v2.15.0 below handles it. A
           # lint built for an older Go panicked on the newer stdlib.
           go-version-file: src/go.mod
