@@ -2,7 +2,7 @@ module github.com/sangehq/authama/src
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // The Go module proxy cached v0.1.6 from the history that was reset to v0.1.0;
 // what it serves is not this code, and its go.mod names the module
