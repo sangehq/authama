@@ -274,3 +274,32 @@ func TestTheProbeOffersTheHostNothing(t *testing.T) {
 		}
 	}
 }
+
+// An ssh stopped at the time limit got no answer, so the host is not reachable:
+// it said nothing on stderr, and that read as a server that had answered. ssh
+// reports the host key once the server has proved it, so a server that is only
+// slow to authenticate (PAM, a reverse DNS lookup) did answer.
+func TestSSHReachableWhenSSHIsStoppedAtItsLimit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stub is a shell script")
+	}
+	for name, c := range map[string]struct {
+		says string
+		want bool
+	}{
+		"silent":               {"", false},
+		"slow to authenticate": {"Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			script := "#!/bin/sh\nprintf '%s\\n' " + shQuote(c.says) + " >&2\nexec sleep 20\n"
+			if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			if got := SSHReachable("host.invalid", 22, 10*time.Millisecond); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}

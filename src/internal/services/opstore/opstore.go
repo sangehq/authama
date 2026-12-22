@@ -15,6 +15,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Item is the part of a 1Password SSH Key item authama uses.
@@ -109,7 +111,7 @@ func (c *Client) run(args ...string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, c.Bin, args...)
+	cmd := timedcmd.Command(ctx, c.Bin, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

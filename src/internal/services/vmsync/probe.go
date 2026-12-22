@@ -14,6 +14,7 @@ import (
 	"github.com/sangehq/authama/src/internal/core/renderer"
 	"github.com/sangehq/authama/src/internal/services/dockerctx"
 	"github.com/sangehq/authama/src/internal/services/knownhosts"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Probe outcomes.
@@ -77,11 +78,16 @@ func sshProbe(sshDir, alias string, port int, scanned []knownhosts.ScannedKey) P
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd := timedcmd.Command(ctx, "ssh", args...)
 	cmd.Stdin = nil
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err = cmd.Run()
+	if err != nil && ctx.Err() != nil {
+		// Killed at the limit, which is not ssh's own 255: nothing says the
+		// key was accepted.
+		return ProbeResult{Status: ProbeUnreachable, Detail: "no answer within " + probeTimeout.String()}
+	}
 	return classify(err, stdout.String(), stderr.String())
 }
 
@@ -133,5 +139,5 @@ func closeShared(sshDir, alias, user string, port int) {
 	args = append(args, "-O", "exit", alias)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(ctx, "ssh", args...).Run()
+	_ = timedcmd.Command(ctx, "ssh", args...).Run()
 }

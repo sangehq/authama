@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/sangehq/authama/src/internal/core/tokens"
 	"github.com/sangehq/authama/src/internal/util/log"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Docker reads a registry's credentials from a credential store (credsStore,
@@ -54,7 +54,7 @@ func Delegated(configText string, hosts []string) map[string]string {
 var DockerLoginRunner = func(configDir, host, user, pass string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "--config", configDir, "login", host, "--username", user, "--password-stdin")
+	cmd := timedcmd.Command(ctx, "docker", "--config", configDir, "login", host, "--username", user, "--password-stdin")
 	cmd.Stdin = strings.NewReader(pass + "\n")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

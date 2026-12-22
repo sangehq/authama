@@ -4,12 +4,14 @@
 package svchealth
 
 import (
-	"os"
+	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Report is one service's health.
@@ -23,13 +25,18 @@ type Report struct {
 	Detail    string `json:"detail,omitempty"`
 }
 
+// runTimeout bounds one health command.
+var runTimeout = 8 * time.Second
+
 // LookPath and Run are test seams. Run must not be used to change system state.
 var LookPath = exec.LookPath
 var Run = func(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
-	cmd.Env = os.Environ()
-	cmd.WaitDelay = 8 * time.Second
-	out, err := cmd.CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
+	defer cancel()
+	out, err := timedcmd.Command(ctx, name, args...).CombinedOutput()
+	if err != nil && ctx.Err() != nil {
+		return "", fmt.Errorf("no answer within %s", runTimeout)
+	}
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -60,6 +67,9 @@ func Check(m *manifest.Manifest, name string) Report {
 		r.Detail = firstLine(out)
 		if err != nil {
 			r.Status = "error"
+			if r.Detail == "" {
+				r.Detail = err.Error()
+			}
 			return r
 		}
 		low := strings.ToLower(out)
@@ -75,6 +85,9 @@ func Check(m *manifest.Manifest, name string) Report {
 		r.Detail = firstLine(out)
 		if err != nil {
 			r.Status = "error"
+			if r.Detail == "" {
+				r.Detail = err.Error()
+			}
 			return r
 		}
 		low := strings.ToLower(out)

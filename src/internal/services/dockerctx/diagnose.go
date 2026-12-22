@@ -2,9 +2,10 @@ package dockerctx
 
 import (
 	"context"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Daemon states: what the guest user gets when they ask the Docker engine for
@@ -159,7 +160,7 @@ func Check(name, user string) Diagnosis {
 
 // dockerVersion runs `docker --context name version`; tests swap it.
 var dockerVersion = func(ctx context.Context, name string) ([]byte, error) {
-	return exec.CommandContext(ctx, "docker", "--context", name, "version", "--format", "{{.Server.Version}}").CombinedOutput()
+	return timedcmd.Command(ctx, "docker", "--context", name, "version", "--format", "{{.Server.Version}}").CombinedOutput()
 }
 
 // askGuest runs GuestProbe on host name over ssh (the user's config, the
@@ -168,7 +169,7 @@ var dockerVersion = func(ctx context.Context, name string) ([]byte, error) {
 var askGuest = func(name, user string) (Diagnosis, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+	out, err := timedcmd.Command(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
 		"--", name, GuestProbe).Output()
 	if err != nil && len(out) == 0 {
 		return Diagnosis{}, false

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	safepath "github.com/sangehq/authama/src/internal/util/fs"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // gitTimeout bounds every git call: they are all local, so a slow one is stuck.
@@ -63,7 +64,7 @@ func git(dir string, env, opts []string, vals ...string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := timedcmd.Command(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	out, err := cmd.Output()

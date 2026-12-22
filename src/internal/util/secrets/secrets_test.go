@@ -220,3 +220,14 @@ func TestASecretCommandThatHangsTimesOut(t *testing.T) {
 		t.Errorf("Resolve waited %v for a command past its timeout", took)
 	}
 }
+
+// A wrapper that exits while its child is still writing has given half a
+// secret, which must not be used, or cached, as the whole one.
+func TestCmdSecretCutShortIsRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses sh")
+	}
+	if got := Resolve(`cmd:sh -c "(printf par; sleep 12; printf tial) & exit 0"`); got != "" {
+		t.Errorf("half a secret resolved to %q", got)
+	}
+}

@@ -5,16 +5,15 @@ package gitremote
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // Git is the slice of git this package needs, so tests can stand in for the network.
@@ -157,7 +156,7 @@ func (Exec) runEnv(dir string, timeout time.Duration, env []string, args ...stri
 	defer cancel()
 	// The checkout is where git runs, never an argument it could read as an
 	// option.
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := timedcmd.Command(ctx, "git", args...)
 	cmd.Dir = dir
 	// Never stop to ask: a prompt in a batch over many checkouts would hang it. A user's own
 	// GIT_SSH_COMMAND is respected.
@@ -166,12 +165,8 @@ func (Exec) runEnv(dir string, timeout time.Duration, env []string, args ...stri
 		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
 	cmd.Env = append(cmd.Env, env...)
-	// The timeout kills only git itself; a child of it can hold the output open,
-	// and Wait would stay on the pipe for as long as that child lives.
-	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.CombinedOutput()
-	// ErrWaitDelay: git exited 0 and only such a child was left.
-	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+	if err != nil {
 		return "", fmt.Errorf("%v: %s", err, lastLine(string(out)))
 	}
 	return strings.TrimSpace(string(out)), nil

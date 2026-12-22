@@ -7,6 +7,8 @@ import (
 	"os/user"
 	"strings"
 	"time"
+
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // BiometricAvailable reports whether fprintd can verify a fingerprint for this
@@ -26,7 +28,7 @@ func BiometricAvailable() (bool, string) {
 func VerifyBiometric(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "fprintd-verify").CombinedOutput()
+	out, err := timedcmd.Command(ctx, "fprintd-verify").CombinedOutput()
 	if err == nil && strings.Contains(string(out), "verify-match") {
 		return nil
 	}

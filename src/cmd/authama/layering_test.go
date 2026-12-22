@@ -336,6 +336,7 @@ func TestTheToolRunsOnlyTheBinariesItDeclares(t *testing.T) {
 
 	files := goFiles(t, "internal", "cmd")
 	seen := map[string][]string{}
+	timed := 0 // programs named to timedcmd.Command
 	for path, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -360,14 +361,14 @@ func TestTheToolRunsOnlyTheBinariesItDeclares(t *testing.T) {
 				return true
 			}
 			pkg, ok := sel.X.(*ast.Ident)
-			if !ok || pkg.Name != "exec" {
+			if !ok {
 				return true
 			}
 			var argv []ast.Expr
-			switch sel.Sel.Name {
-			case "Command", "LookPath":
+			switch pkg.Name + "." + sel.Sel.Name {
+			case "exec.Command", "exec.LookPath":
 				argv = call.Args
-			case "CommandContext":
+			case "exec.CommandContext", "timedcmd.Command": // the context comes first
 				if len(call.Args) > 1 {
 					argv = call.Args[1:]
 				}
@@ -386,6 +387,9 @@ func TestTheToolRunsOnlyTheBinariesItDeclares(t *testing.T) {
 				return true
 			}
 			seen[name] = append(seen[name], path)
+			if pkg.Name == "timedcmd" {
+				timed++
+			}
 			return true
 		})
 	}
@@ -403,6 +407,10 @@ func TestTheToolRunsOnlyTheBinariesItDeclares(t *testing.T) {
 	}
 	if len(seen) == 0 {
 		t.Fatal("found no exec call sites at all; the walk is not doing what it claims")
+	}
+	// Commands with a time limit are made by timedcmd, not exec.
+	if timed < 10 {
+		t.Errorf("read only %d programs named to timedcmd.Command, want at least 10", timed)
 	}
 }
 

@@ -72,10 +72,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the other's change. They now wait for a running authama command to finish, as other changes do,
   and `authama history` lists them. `set` and `remove` change the rule they asked you about, even when you typed a shortened id, and `set`
   refuses an id that fits no rule, or several, before it asks.
-- **`ssh git` and the GitHub and GitLab key calls stop at their time limit.** When the limit killed `git`,
-  `gh` or `glab` but a program it had started kept its output open, authama waited for as long as that
-  program lived. It now gives up 2 seconds after the limit. A call that succeeded still counts as a
-  success when a helper outlives it.
+- **Every command authama runs with a time limit now stops at it.** When the limit killed a program such as
+  `git`, `gh`, `op`, `docker`, `ssh` or `ssh-keyscan`, but a program it had started kept its output open,
+  authama waited for as long as that one lived. It now gives up about 2 seconds after the limit. A
+  command that succeeded still counts as a success when a helper outlives it; a `cmd:` secret or a list of
+  VMs that may be cut short is still refused.
+- **A command stopped at its time limit no longer reads as good news.** An `ssh` that hung until the limit
+  counted as a reachable host, and in the VM check as an accepted key. Both now report no answer.
+- **`ssh service health` stops waiting for a service's command after 8 seconds.** A hung `tailscale` or
+  `warp-cli` held the command, or the web page, for good.
 - **`ssh bundle` fails on a key folder it cannot read.** It left an unreadable folder under
   `~/.ssh/profiles` out of the bundle and said nothing, so a bundle that may be the only copy of your
   keys could be missing some. It now stops, names the folder, and writes no bundle.

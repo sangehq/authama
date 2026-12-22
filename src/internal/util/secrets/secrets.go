@@ -7,10 +7,11 @@ package secrets
 
 import (
 	"context"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 const (
@@ -73,12 +74,8 @@ func runCmdSecret(command string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	// The context kills only the command itself; a child of it (a wrapper's
-	// helper) can hold stdout open, and Output would wait on the pipe for as
-	// long as it lives. WaitDelay stops waiting shortly after the kill.
-	cmd.WaitDelay = 2 * time.Second
-	out, err := cmd.Output()
+	cmd := timedcmd.Command(ctx, argv[0], argv[1:]...)
+	out, err := cmd.WholeOutput() // half a secret is worse than none
 	if err != nil {
 		return ""
 	}

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/core/authkeys"
 	"github.com/sangehq/authama/src/internal/util/secrets"
+	"github.com/sangehq/authama/src/internal/util/timedcmd"
 )
 
 // runEnv runs argv with an overlaid env (nil = inherit), returning stdout, stderr,
@@ -23,18 +23,14 @@ func runEnv(timeout time.Duration, env []string, argv ...string) (string, string
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, prog, argv[1:]...)
+	cmd := timedcmd.Command(ctx, prog, argv[1:]...)
 	if env != nil {
 		cmd.Env = env
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	// The timeout kills only the program itself; a child of it can hold the output open,
-	// and Wait would stay on the pipe for as long as that child lives.
-	cmd.WaitDelay = 2 * time.Second
 	code := 0
-	// ErrWaitDelay: the program exited 0 and only such a child was left.
-	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+	if err := cmd.Run(); err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			code = ee.ExitCode()
 		} else {
