@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -28,8 +29,12 @@ func runEnv(timeout time.Duration, env []string, argv ...string) (string, string
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	// The timeout kills only the program itself; a child of it can hold the output open,
+	// and Wait would stay on the pipe for as long as that child lives.
+	cmd.WaitDelay = 2 * time.Second
 	code := 0
-	if err := cmd.Run(); err != nil {
+	// ErrWaitDelay: the program exited 0 and only such a child was left.
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		if ee, ok := err.(*exec.ExitError); ok {
 			code = ee.ExitCode()
 		} else {

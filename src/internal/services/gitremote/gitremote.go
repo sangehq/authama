@@ -5,6 +5,7 @@ package gitremote
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -165,8 +166,12 @@ func (Exec) runEnv(dir string, timeout time.Duration, env []string, args ...stri
 		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
 	cmd.Env = append(cmd.Env, env...)
+	// The timeout kills only git itself; a child of it can hold the output open,
+	// and Wait would stay on the pipe for as long as that child lives.
+	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.CombinedOutput()
-	if err != nil {
+	// ErrWaitDelay: git exited 0 and only such a child was left.
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		return "", fmt.Errorf("%v: %s", err, lastLine(string(out)))
 	}
 	return strings.TrimSpace(string(out)), nil
