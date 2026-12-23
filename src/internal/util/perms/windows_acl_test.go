@@ -35,7 +35,7 @@ func TestACLOwnerPrefersUSERNAMEThenTheCurrentUser(t *testing.T) {
 // Order is the property: inheritance is dropped before the explicit grant, so
 // there is no window where the file carries both the inherited ACEs and ours.
 func TestICACLSDropsInheritanceBeforeGranting(t *testing.T) {
-	required, optional := icaclsCommands(`C:\Users\me\.ssh\id`, "me")
+	required, optional := icaclsCommands(`C:\Users\me\.ssh\id`, "me", false)
 
 	if len(required) != 2 {
 		t.Fatalf("required = %v, want inheritance then grant", required)
@@ -56,11 +56,21 @@ func TestICACLSDropsInheritanceBeforeGranting(t *testing.T) {
 	}
 }
 
+// Dropping a folder's inherited ACEs drops them from everything in it that
+// inherited them too. The folder's own grant has to pass on, or the files
+// already there are left with an empty DACL that shuts their owner out.
+func TestICACLSPassesAFoldersGrantOnToItsFiles(t *testing.T) {
+	required, _ := icaclsCommands(`C:\Users\me\.ssh`, "me", true)
+	if !contains(required[1], "/grant:r") || !contains(required[1], "me:(OI)(CI)F") {
+		t.Errorf("grant = %v, want me:(OI)(CI)F", required[1])
+	}
+}
+
 // Every over-broad principal v1 listed is stripped, and each removal is
 // optional - an ACE that is not present is a no-op, so a missing one must not
 // fail the whole operation.
 func TestICACLSStripsEveryBroadPrincipal(t *testing.T) {
-	_, optional := icaclsCommands("p", "me")
+	_, optional := icaclsCommands("p", "me", false)
 
 	if len(optional) != len(broadPrincipals) {
 		t.Fatalf("got %d removals for %d principals", len(optional), len(broadPrincipals))
@@ -88,7 +98,7 @@ func TestICACLSStripsEveryBroadPrincipal(t *testing.T) {
 // applying some would create a path that does not exist.
 func TestPathsWithSpacesArePassedAsOneArgument(t *testing.T) {
 	const path = `C:\Users\Imani Manyara\.ssh\profiles\work\key`
-	required, _ := icaclsCommands(path, "Imani Manyara")
+	required, _ := icaclsCommands(path, "Imani Manyara", false)
 
 	if required[0][1] != path {
 		t.Errorf("path = %q, want it verbatim", required[0][1])

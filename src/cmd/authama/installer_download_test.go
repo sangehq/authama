@@ -33,10 +33,17 @@ func TestTheInstallerKnowsWhenADownloadFailed(t *testing.T) {
 		t.Skip("install.sh runs on Unix, and refuses root")
 	}
 	goos := map[string]string{"darwin": "macos", "linux": "linux"}[runtime.GOOS]
-	if goos == "" || (runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64") {
-		t.Skipf("no asset name for %s/%s", runtime.GOOS, runtime.GOARCH)
+	// The machine's own architecture, as the installer reads it: an amd64 test
+	// binary can run emulated on an arm64 machine.
+	machine, err := exec.Command("uname", "-m").Output()
+	if err != nil {
+		t.Fatal(err)
 	}
-	asset := "authama_" + goos + "_" + runtime.GOARCH
+	arch := map[string]string{"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[strings.TrimSpace(string(machine))]
+	if goos == "" || arch == "" {
+		t.Skipf("no asset name for %s on %s", runtime.GOOS, machine)
+	}
+	asset := "authama_" + goos + "_" + arch
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Skip("no curl")

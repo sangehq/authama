@@ -334,7 +334,8 @@ Windows the equivalent is an owner-only ACL applied with `icacls`, since mode
 bits do not apply there. `doctor`, `validate`, `repair` and the token audit check
 it by reading the file's owner and DACL through the Windows security API: a
 private file passes only when it is owned by you (or SYSTEM or Administrators)
-and no ACE that applies to it grants access to anyone else. An ACE for Everyone,
+and no ACE that applies to it grants access to anyone else. You need access to it
+yourself, and a folder must pass that access on to the files in it. An ACE for Everyone,
 Users, Authenticated Users or another account fails the check, and `repair` (or
 `doctor --fix`) applies the `icacls` ACL again. SYSTEM and Administrators are
 allowed because they can read every file on the machine anyway. A public file,

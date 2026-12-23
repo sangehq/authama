@@ -42,6 +42,8 @@ func ownerOnlyACL(path string) (bool, string) {
 			e := aclEntry{
 				Allow:       ace.Header.AceType == windows.ACCESS_ALLOWED_ACE_TYPE,
 				InheritOnly: ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0,
+				Inherits: ace.Header.AceFlags&windows.CONTAINER_INHERIT_ACE != 0 &&
+					ace.Header.AceFlags&windows.OBJECT_INHERIT_ACE != 0,
 			}
 			// Allowed and denied ACEs share this layout. Any other type that
 			// grants access (compound, object, callback) is one this check
@@ -60,7 +62,7 @@ func ownerOnlyACL(path string) (bool, string) {
 			entries = append(entries, e)
 		}
 	}
-	return aclOwnerOnly(tu.User.Sid.String(), owner.String(), dacl == nil, entries)
+	return aclOwnerOnly(tu.User.Sid.String(), owner.String(), isDir(path), dacl == nil, entries)
 }
 
 // The access-granting ACE types besides ACCESS_ALLOWED_ACE_TYPE (winnt.h).

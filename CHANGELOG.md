@@ -72,6 +72,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **On Windows, restricting a folder no longer locks you out of the files in it.** When other accounts
+  could reach the config home, a state folder or `~/.ssh`, authama dropped the folder's inherited
+  permissions without passing its own grant on, so the files that had inherited theirs were left with
+  none: after `authama init` in such a place, authama could not read its own `manifest.json` or `.env`.
+  A folder inside your user profile is normally private already and was left alone, and 0.1.0's `init`
+  is not affected. The permission check also passed a file no one can open, so nothing repaired it. The
+  folder's grant now reaches the files in it, and `init` and `doctor --fix` repair one left like that.
+- **The browser tests build again on a fresh install.** TypeScript 7.1.2 rejects the web UI's correct
+  `@extends` type comments, so `make e2e-web` stopped before its first test wherever it was newly
+  installed. The range leaves 7.1 out until a release passes.
 - **`install.sh` knows when a download failed on a current Mac.** The curl macOS ships (8.14.1) reports success
   for a missing file, a refused connection and a download cut short when it is given `--retry`, which the
   installer relied on. It still installed nothing unverified, but a release without `checksums.txt` got the
