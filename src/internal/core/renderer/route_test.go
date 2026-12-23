@@ -43,12 +43,9 @@ func TestTheRouteConfigIsTheFlatExport(t *testing.T) {
 	}
 	// OpenSSH itself resolves the alias from it (ssh -G parses, never connects).
 	if _, err := exec.LookPath("ssh"); err == nil {
-		out, err := exec.Command("ssh", "-G", "-F", path, "--", "app").Output()
-		if err != nil {
-			t.Fatalf("ssh -G: %v", err)
-		}
+		out := sshG(t, "-F", path, "--", "app")
 		for _, want := range []string{"hostname 10.0.0.5", "user deploy", "port 2222", "proxyjump bastion"} {
-			if !strings.Contains(string(out), want+"\n") {
+			if !strings.Contains(out, want+"\n") {
 				t.Errorf("ssh -G app lacks %q", want)
 			}
 		}

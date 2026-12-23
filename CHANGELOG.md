@@ -83,6 +83,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   A folder inside your user profile is normally private already and was left alone, and 0.1.0's `init`
   is not affected. The permission check also passed a file no one can open, so nothing repaired it. The
   folder's grant now reaches the files in it, and `init` and `doctor --fix` repair one left like that.
+- **The Go tests run cleanly on a Windows desktop.** One opened a real "Security key setup" window,
+  waited 20 seconds and skipped; seven more failed where only Windows' own programs are installed
+  (its `ssh` and `ssh-keygen` end lines with CRLF, `PATH` is spelled `Path`, and `echo` is not a
+  program). authama itself is unchanged.
 - **The browser tests build again on a fresh install.** TypeScript 7.1.2 rejects the web UI's correct
   `@extends` type comments, so `make e2e-web` stopped before its first test wherever it was newly
   installed. The range leaves 7.1 out until a release passes.

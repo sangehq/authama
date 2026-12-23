@@ -18,6 +18,9 @@ func TestMain(m *testing.M) {
 	if askpass.Serving() {
 		os.Exit(askpass.Serve(os.Stdout))
 	}
+	if real := os.Getenv(realKeygenEnv); real != "" {
+		os.Exit(standInKeygen(real, os.Args[1:])) // see noSecurityKey
+	}
 	os.Exit(m.Run())
 }
 
