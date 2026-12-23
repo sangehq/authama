@@ -2,6 +2,7 @@
   "name": "authama-web-e2e",
   "private": true,
   "description": "Browser tests for the authama web UI (authama serve): Playwright end-to-end and an axe accessibility pass.",
+  "//": "TypeScript 7.1.2 and the 7.2 previews report TS8023 for a correct @extends on a generic class (make e2e-web fails on 13 of them). Widen the range once a release passes.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -12,6 +13,6 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.6",
-    "typescript": "^7.0.2"
+    "typescript": ">=7.0.2 <7.1.0"
   }
 }
