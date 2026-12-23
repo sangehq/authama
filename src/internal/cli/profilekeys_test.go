@@ -84,7 +84,8 @@ func TestProfileKeyComment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(` imani-[a-z0-9_-]+-\d{4}-\d{2}-\d{2}\n?$`).Match(b) {
+	// Windows' own ssh-keygen ends the line with "\r\n".
+	if !regexp.MustCompile(` imani-[a-z0-9_-]+-\d{4}-\d{2}-\d{2}\r?\n?$`).Match(b) {
 		t.Errorf("the .pub should carry the profile's key_comment: %q", b)
 	}
 
@@ -96,7 +97,7 @@ func TestProfileKeyComment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(` home/box \d{4}-\d{2}-\d{2}\n?$`).Match(b) {
+	if !regexp.MustCompile(` home/box \d{4}-\d{2}-\d{2}\r?\n?$`).Match(b) {
 		t.Errorf("the default comment changed: %q", b)
 	}
 
