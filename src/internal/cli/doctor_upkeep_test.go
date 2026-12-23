@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"crypto/rand"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -65,6 +67,11 @@ func TestDoctorFixDropsRecordsOfGoneKeys(t *testing.T) {
 	}
 }
 
+// dockerLogin is a docker config holding a login of its own.
+func dockerLogin() string {
+	return fmt.Sprintf(`{"auths":{"ghcr.io":{"auth":%q}}}`, rand.Text())
+}
+
 func looseDocker(t *testing.T, body string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -104,7 +111,7 @@ func TestDoctorJudgesTheDockerConfigByWhatItHolds(t *testing.T) {
 	if out, _ := runErr(t, "doctor", "--fix", "--dry-run"); !strings.Contains(out, "owner-only: "+path) || ownerOnlyMode(t, path) {
 		t.Fatalf("--dry-run should list the file and leave it:\n%s", out)
 	}
-	if err := os.WriteFile(path, []byte(`{"auths":{"ghcr.io":{"auth":"x"}}}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(dockerLogin()), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := runErr(t, "doctor", "--strict"); err == nil || !strings.Contains(out, "group/world-readable") {
@@ -121,7 +128,7 @@ func TestDoctorJudgesTheDockerConfigByWhatItHolds(t *testing.T) {
 func TestWebDoctorFixCoversTokenFilesAndRecords(t *testing.T) {
 	p := editHome(t)
 	staleRecords(t, p)
-	path := looseDocker(t, `{"auths":{"ghcr.io":{"auth":"x"}}}`)
+	path := looseDocker(t, dockerLogin())
 	t.Cleanup(mutation.Release)
 	ch := change.DoctorFix()
 	plan, err := change.Preview(p, ch)
