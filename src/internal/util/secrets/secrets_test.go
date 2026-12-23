@@ -28,12 +28,16 @@ func TestResolvePlainAndEmpty(t *testing.T) {
 
 func TestResolveCmd(t *testing.T) {
 	freshCache(t)
-	// echo is portable enough for the test; trimmed stdout is the secret.
-	if got := Resolve("cmd:echo  hunter2 "); got != "hunter2" {
+	prints, fails := "cmd:echo  hunter2 ", "cmd:false"
+	if runtime.GOOS == "windows" { // echo is built into cmd.exe there, not a program
+		prints, fails = "cmd:cmd.exe /d /c echo hunter2 ", "cmd:cmd.exe /d /c exit 1"
+	}
+	// Trimmed stdout is the secret.
+	if got := Resolve(prints); got != "hunter2" {
 		t.Errorf("cmd: secret = %q want hunter2", got)
 	}
 	// A failing command -> "" (degrade to manual).
-	if got := Resolve("cmd:false"); got != "" {
+	if got := Resolve(fails); got != "" {
 		t.Errorf("failing cmd -> empty, got %q", got)
 	}
 }

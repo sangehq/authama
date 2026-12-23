@@ -111,11 +111,7 @@ func TestSSHResolvesGitHubAndTheVMProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	get := func(alias, key string) string {
-		b, err := exec.Command("ssh", "-G", "-F", cfg, alias).CombinedOutput()
-		if err != nil {
-			t.Fatalf("ssh -G %s: %v\n%s", alias, err, b)
-		}
-		for _, ln := range strings.Split(string(b), "\n") {
+		for _, ln := range strings.Split(sshG(t, "-F", cfg, alias), "\n") {
 			if k, v, ok := strings.Cut(ln, " "); ok && k == key {
 				return v
 			}

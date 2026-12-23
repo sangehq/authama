@@ -85,6 +85,17 @@ func countKeyword(cfg, kw string) int {
 	return n
 }
 
+// sshG runs the real `ssh -G` with these arguments and returns its output with
+// "\n" line endings: Windows' own ssh ends each line with "\r\n".
+func sshG(t *testing.T, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("ssh", append([]string{"-G"}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ssh -G %v: %v\n%s", args, err, out)
+	}
+	return strings.ReplaceAll(string(out), "\r\n", "\n")
+}
+
 // assertSSHResolves runs the real `ssh -G` over cfg and checks every value it
 // resolves for each keyword - all of them, so a list keyword like IdentityFile
 // carrying a stray second entry fails too.
@@ -97,12 +108,8 @@ func assertSSHResolves(t *testing.T, cfg, alias string, want map[string][]string
 	if err := os.WriteFile(f, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("ssh", "-G", "-F", f, alias).CombinedOutput()
-	if err != nil {
-		t.Fatalf("ssh -G: %v\n%s", err, out)
-	}
 	got := map[string][]string{}
-	for _, ln := range strings.Split(string(out), "\n") {
+	for _, ln := range strings.Split(sshG(t, "-F", f, alias), "\n") {
 		k, v, ok := strings.Cut(ln, " ")
 		if ok {
 			got[k] = append(got[k], v)

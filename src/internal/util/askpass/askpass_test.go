@@ -77,7 +77,11 @@ func TestEnvironCarriesTheHandshake(t *testing.T) {
 	}
 	// The parent's own environment is otherwise carried through: ssh-keygen
 	// needs PATH and HOME to work at all.
-	if os.Getenv("PATH") != "" && got["PATH"] == "" {
+	survived := false
+	for name, value := range got { // Windows spells it "Path" and ignores case
+		survived = survived || strings.EqualFold(name, "PATH") && value != ""
+	}
+	if os.Getenv("PATH") != "" && !survived {
 		t.Error("PATH did not survive into the child environment")
 	}
 }

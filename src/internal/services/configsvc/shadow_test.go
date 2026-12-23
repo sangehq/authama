@@ -41,7 +41,8 @@ func TestCheckReportsAForeignBlockShadowingAManagedAlias(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ssh -G: %v\n%s", err, out)
 		}
-		if !strings.Contains(string(out), "\nhostname old.example\n") {
+		// Windows' own ssh ends each line with "\r\n".
+		if !strings.Contains(strings.ReplaceAll(string(out), "\r\n", "\n"), "\nhostname old.example\n") {
 			t.Fatalf("premise: ssh should resolve the foreign block's hostname:\n%s", out)
 		}
 	}
