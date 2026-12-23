@@ -20,6 +20,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/core/key"
 	"github.com/sangehq/authama/src/internal/util/fs"
+	"github.com/sangehq/authama/src/internal/util/strictjson"
 )
 
 const (
@@ -1531,7 +1532,7 @@ func Load(path string) (*Manifest, error) {
 	}
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, fmt.Errorf("manifest failed validation: %s: %w", path, err)
+		return nil, fmt.Errorf("manifest failed validation: %s: %w", path, strictjson.Explain(err))
 	}
 	if err := m.validate(); err != nil {
 		return nil, fmt.Errorf("manifest failed validation: %s: %w (fix it in that file: no command loads it until then)", path, err)

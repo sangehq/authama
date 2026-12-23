@@ -48,6 +48,9 @@ authama setup export --out setup.json     # or to stdout
 }
 ```
 
+Import with the authama that made the export, or a newer one. An older one refuses a field it does not know,
+names it, and says which version made the document. `setup export --out` prints the version to update to.
+
 A token config holding anything but variable names is not exported (the same check `token` and the web UI's
 editor make), and an import refuses one too, whatever `secrets` says. On the new machine
 `authama ssh reconcile` makes the keys the manifest declares, and `authama token set` (or `.env`) supplies the
