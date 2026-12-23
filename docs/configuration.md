@@ -134,6 +134,16 @@ guarantees each alias offers only its own key and trusts only its own host keys.
         "sign": true,                      // sign commits and tags with that key
         "dirs": ["~/code/work/"]           // checkouts under these commit as this profile
       },
+      "keys": [                            // optional: keys the profile owns whether or not a host uses them
+        {
+          "name": "work_ci-ed25519",
+          "reserved": {                    // optional: kept on purpose while no host uses it
+            "for": "the CI runner",
+            "note": "server not made yet",
+            "since": "2026-12-23"
+          }
+        }
+      ],
       "hosts": [
         {
           "alias": "hpc",                  // the ssh Host alias you type
@@ -176,6 +186,10 @@ they adopt the key); you rarely edit it by hand. Each name is a key file directl
 reservations is unchanged. Older authama versions (0.1.3 and earlier) refuse a manifest that has it
 (unknown fields are an error), so unreserve first if you go back. See
 [Keeping a key for later](tools/vm.md#keeping-a-key-for-later).
+
+A key a profile declares is reserved on its own entry in `keys` instead, as `reserved` with the same `for`,
+`note` and `since` (`authama ssh key reserve <profile>/<key>`). authama drops it when a host starts using the
+key, and a tool key cannot have one. An authama older than this field refuses a manifest that has it.
 
 ### `defaults`
 

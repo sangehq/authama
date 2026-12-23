@@ -262,6 +262,18 @@ was replaced by a different key, or has since been adopted. When the VM exists,
 `authama ssh vm adopt-key docker-tunnel ...` (or a `devboxes` entry and `vm sync`) adopts it and
 releases the reservation.
 
+A key a profile declares but no host uses yet, such as one minted ahead of a server you have not made, is
+kept the same way, named `<profile>/<key>`:
+
+```sh
+authama ssh key reserve work/work_ci-ed25519 --for "the CI runner" --note "server not made yet"
+authama ssh key unreserve work/work_ci-ed25519   # unwired again
+```
+
+`doctor` then lists it under "reserved keys" instead of failing on it as unwired. The reservation is the
+`reserved` field of the key's entry in the profile's `keys`, and authama drops it when a host starts using
+the key.
+
 ## The web UI
 
 `authama serve` has a **VMs** page (`/vms`): the VM hosts and their state, the Docker contexts of VM

@@ -113,6 +113,16 @@
             </div>
           </li>{{end}}
         </ul>{{end}}
+        {{if $a.Harmless}}<div class="audit-section-label">Nothing secret inside</div>
+        <ul class="list-unstyled audit-list mb-3">
+          {{range $a.Harmless}}<li class="audit-item">
+            <span class="audit-icon is-ok" aria-hidden="true">{{icon "circle-check"}}</span><span class="visually-hidden">Passed:</span>
+            <div class="audit-body">
+              <div class="audit-title"><span class="badge badge-muted me-1">{{.Target}}</span><code>{{tilde .Path}}</code></div>
+              <div class="small text-secondary">Mode <code>{{.Mode}}</code>: others can read it, but it holds no credential. <code>authama doctor --fix</code> still makes it owner-only.</div>
+            </div>
+          </li>{{end}}
+        </ul>{{end}}
         {{if $a.Passed}}<div class="audit-section-label">Owner-only</div>
         <ul class="list-unstyled audit-list mb-3">
           {{range $a.Passed}}<li class="audit-item">

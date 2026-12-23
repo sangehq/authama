@@ -12,12 +12,14 @@ import (
 	"github.com/sangehq/authama/src/internal/core/manifest"
 	"github.com/sangehq/authama/src/internal/core/providers"
 	"github.com/sangehq/authama/src/internal/platform"
+	"github.com/sangehq/authama/src/internal/services/cleaner"
 	"github.com/sangehq/authama/src/internal/services/doctor"
 	"github.com/sangehq/authama/src/internal/services/editor"
 	"github.com/sangehq/authama/src/internal/services/history"
 	"github.com/sangehq/authama/src/internal/services/knownhosts"
 	"github.com/sangehq/authama/src/internal/services/reconciler"
 	"github.com/sangehq/authama/src/internal/services/snapshots"
+	"github.com/sangehq/authama/src/internal/services/tokensvc"
 	"github.com/sangehq/authama/src/internal/util/fs"
 	"github.com/sangehq/authama/src/internal/util/homeperms"
 	"github.com/sangehq/authama/src/internal/util/paths"
@@ -200,7 +202,8 @@ func KeyAddWith(profile, name, keyType, host string, rotateAfterDays *int) Chang
 				_, _ = fmt.Fprintf(out, "wired to host %s\n", host)
 			} else {
 				_, _ = fmt.Fprintf(out, "UNWIRED: no host uses %s yet. Wire it with:\n"+
-					"  authama ssh host edit %s <alias> --key-name %s\n", ref, profile, name)
+					"  authama ssh host edit %s <alias> --key-name %s\n"+
+					"or keep it for later: authama ssh key reserve %s --for <what>\n", ref, profile, name, ref)
 			}
 			return ApplyManifestEdit(out, p)
 		},
@@ -272,6 +275,9 @@ func DoctorFix() Change {
 			for _, issue := range rep.PermIssues {
 				out = append(out, "fixes the mode of "+issue)
 			}
+			for _, path := range tokensvc.LooseHomeFiles(tokenEnv(p)) {
+				out = append(out, "makes the token file "+path+" owner-only")
+			}
 			if len(out) == 0 {
 				out = append(out, "fixes nothing: every mode is already right")
 			}
@@ -286,7 +292,15 @@ func DoctorFix() Change {
 			}
 			return out, nil
 		},
-		OnApply: vm.OnApply,
+		// The token files are the user's own, outside the copy a preview runs
+		// in, so they are tightened on apply only.
+		OnApply: func(p paths.Paths, out io.Writer) error {
+			_, _, fixed := tokenEnv(p).HomeFiles(true)
+			for _, path := range fixed {
+				_, _ = fmt.Fprintln(out, "fixed perms:", path)
+			}
+			return vm.OnApply(p, out)
+		},
 		Run: func(p paths.Paths, out io.Writer) error {
 			m, _ := manifest.Load(p.Manifest())
 			for _, change := range doctor.New(p, m, platform.EmitUseKeychain()).FixPerms() {
@@ -310,6 +324,12 @@ func DoctorFix() Change {
 						return err
 					}
 					_, _ = fmt.Fprintf(out, "removed %d stale authama pin(s) from known_hosts\n", n)
+				}
+				if fps, _ := cleaner.GoneRecords(p, m); len(fps) > 0 {
+					if err := cleaner.DropRecords(p, fps); err != nil {
+						return err
+					}
+					_, _ = fmt.Fprintf(out, "dropped %d inventory record(s) of keys that are gone\n", len(fps))
 				}
 			}
 			return nil

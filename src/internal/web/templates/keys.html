@@ -50,12 +50,12 @@
   {{if .Data.Reserved}}
   <div class="table-responsive" tabindex="0">
     <table class="table table-vcenter card-table" data-copy-cells data-stack>
-      <caption class="visually-hidden">Loose keys in ~/.ssh kept on purpose</caption>
+      <caption class="visually-hidden">Keys no host uses, kept on purpose</caption>
       <thead><tr><th scope="col">Key</th><th scope="col">For</th><th scope="col">Note</th><th scope="col">Since</th><th scope="col">State</th>{{if not $.ReadOnly}}<th scope="col"><span class="visually-hidden">Actions</span></th>{{end}}</tr></thead>
       <tbody>
         {{range .Data.Reserved}}
         <tr>
-          <th scope="row"><code>~/.ssh/{{.Name}}</code></th>
+          <th scope="row"><code>{{.Place}}</code></th>
           <td>{{orDash .For}}</td>
           <td>{{orDash .Note}}</td>
           <td>{{orDash .Since}}</td>
@@ -66,16 +66,16 @@
       </tbody>
     </table>
   </div>
-  {{else}}<div class="card-body">{{template "empty" (empty "key" "No reserved keys" "A loose key in `~/.ssh` you keep on purpose (say, for a devbox you have not made yet) can be reserved so doctor stops calling it loose.")}}</div>{{end}}
-  {{if and (not .ReadOnly) .Data.Loose}}
+  {{else}}<div class="card-body">{{template "empty" (empty "key" "No reserved keys" "A loose key in `~/.ssh` you keep on purpose (say, for a devbox you have not made yet) can be reserved so doctor stops calling it loose. So can a key of a profile that no host uses yet.")}}</div>{{end}}
+  {{if and (not .ReadOnly) (or .Data.Loose .Data.Unwired)}}
   <div class="card-body border-top">
     {{template "change_open" .}}<input type="hidden" name="action" value="key-reserve">
       <div class="row g-2">
-        <div class="col-sm-4"><label class="form-label" for="r-key">Loose key</label><select class="form-select" id="r-key" name="key">{{range .Data.Loose}}<option value="{{.Name}}">{{.Name}}{{if .Devbox}} (looks like a devbox key){{end}}</option>{{end}}</select></div>
+        <div class="col-sm-4"><label class="form-label" for="r-key">Key</label><select class="form-select" id="r-key" name="key">{{range .Data.Loose}}<option value="{{.Name}}">{{.Name}}{{if .Devbox}} (looks like a devbox key){{end}}</option>{{end}}{{range .Data.Unwired}}<option value="{{.}}">{{.}} (no host uses it)</option>{{end}}</select></div>
         <div class="col-sm-4"><label class="form-label" for="r-for">Kept for <span class="text-secondary">(optional)</span></label><input class="form-control" id="r-for" name="for" maxlength="200" placeholder="devbox" autocomplete="off"></div>
         <div class="col-sm-4"><label class="form-label" for="r-note">Note <span class="text-secondary">(optional)</span></label><input class="form-control" id="r-note" name="note" maxlength="200" autocomplete="off"></div>
       </div>
-      <p class="text-secondary small mt-2 mb-2">Records the key as reserved in manifest.json; the key file is not touched. Adopting it onto a VM later releases the reservation.</p>
+      <p class="text-secondary small mt-2 mb-2">Records the key as reserved in manifest.json; the key file is not touched. The reservation goes when a VM adopts the key or a host starts using it.</p>
       <button type="submit" class="btn btn-primary"{{desc "preview"}}>Preview</button>
     </form>
   </div>

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
+	"github.com/sangehq/authama/src/internal/services/keysvc"
 )
 
 // The states a reserved key can be in. Only ReservedKept is the expected one;
@@ -23,8 +24,9 @@ const (
 
 // Reserved is one key kept on purpose: reserved in the manifest
 // (`authama ssh key reserve`) or named as the key of a devbox in authama.json
-// that has no VM yet. It is never a loose-key finding.
+// that has no VM yet. It is never a loose-key or unwired finding.
 type Reserved struct {
+	// Name is a file directly in ~/.ssh, or "profile/key" for a managed key.
 	Name        string `json:"name"`
 	For         string `json:"for,omitempty"`
 	Note        string `json:"note,omitempty"`
@@ -35,6 +37,17 @@ type Reserved struct {
 	State  string `json:"state"`
 	Detail string `json:"detail,omitempty"`
 	Fix    string `json:"fix,omitempty"`
+	// Managed is set for a key a profile declares, rather than a loose file.
+	Managed bool `json:"managed,omitempty"`
+}
+
+// Place says which key it is the way a person would name it: ~/.ssh/<file>
+// for a loose key, profile/key for a managed one.
+func (r Reserved) Place() string {
+	if r.Managed {
+		return r.Name
+	}
+	return "~/.ssh/" + r.Name
 }
 
 // Problem reports whether the reservation needs attention.
@@ -88,8 +101,29 @@ func Reservations(m *manifest.Manifest, planned map[string]manifest.ReservedKey)
 	return out, src
 }
 
-// reserved checks every reservation against ~/.ssh.
-func (s *Service) reserved() []Reserved {
+// reserved lists every reservation: the loose keys', checked against ~/.ssh,
+// and the managed keys', whose files the audit has already checked.
+func (s *Service) reserved(rows []keysvc.Row) []Reserved {
+	out := s.reservedLoose()
+	for _, row := range rows {
+		if row.Reserved == nil {
+			continue
+		}
+		e := Reserved{Name: row.Ref.String(), For: row.Reserved.For, Note: row.Reserved.Note,
+			Since: row.Reserved.Since, Fingerprint: row.Fingerprint, Source: "manifest", State: ReservedKept, Managed: true}
+		// The editor releases it when a host takes the key, so this is a
+		// manifest edited by hand or by an import.
+		if row.Wired() {
+			e.State, e.Detail = ReservedAdopted, "host "+strings.Join(row.Hosts, ", ")+" uses it now"
+			e.Fix = "authama ssh key unreserve " + e.Name + "   (the reservation has done its job)"
+		}
+		out = append(out, e)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+func (s *Service) reservedLoose() []Reserved {
 	res, src := Reservations(s.m, s.planned)
 	if len(res) == 0 {
 		return nil
@@ -124,7 +158,6 @@ func (s *Service) reserved() []Reserved {
 		}
 		out = append(out, e)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 

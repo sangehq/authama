@@ -13,6 +13,7 @@ func TestTheTokenAuditIsLaidOutForTheCard(t *testing.T) {
 	a := layOutAudit([]tokensvc.Finding{
 		{Level: "ok", Target: "composer", Path: "/h/.composer/auth.json", Mode: "0600"},
 		{Level: "note", Target: "composer", Text: "a present auth.json OVERRIDES $COMPOSER_AUTH."},
+		{Level: "note", Target: "docker", Path: "/h/.docker/config.json", Mode: "0644", Text: "holds no credential"},
 		{Level: "warn", Target: "npm", Path: "/h/.npmrc", Mode: "0644"},
 		{Level: "warn", Target: "npm", Path: "/h/.npmrc", Mode: "0644", Text: "world/group-readable"},
 		{Level: "absent", Target: "pypi", Path: "/h/.pypirc"},
@@ -23,6 +24,9 @@ func TestTheTokenAuditIsLaidOutForTheCard(t *testing.T) {
 	}
 	if len(a.Passed) != 1 || a.Passed[0].Note == "" || a.Passed[0].Mode != "0600" {
 		t.Errorf("passed = %+v, want composer with its mode and its note", a.Passed)
+	}
+	if len(a.Harmless) != 1 || a.Harmless[0].Target != "docker" {
+		t.Errorf("harmless = %+v, want the docker file alone", a.Harmless)
 	}
 	if len(a.Absent) != 1 || a.Absent[0].Target != "pypi" {
 		t.Errorf("absent = %+v", a.Absent)

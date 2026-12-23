@@ -60,7 +60,7 @@ $defaultDir = -not $InstallDir
 if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\$dirName" }
 
 # Each request to GitHub retries a transient failure (no answer, 408, 429, a
-# 5xx) with backoff, as install.sh does with curl --retry: GitHub answered 504
+# 5xx) with backoff, as install.sh does: GitHub answered 504
 # for minutes at a time on 2026-11-08. Anything else, a 404 included, fails at
 # once, so the API's "no release" still falls through to the redirect.
 function Test-Transient([System.Exception]$err) {

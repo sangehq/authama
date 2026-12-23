@@ -32,17 +32,17 @@ authama doctor --strict  # any warning fails the run (CI)
 | `Docker contexts` | the Docker contexts that belong to VM hosts (authama's, or named after one): a host that is gone, a context pointing elsewhere, and for each running VM whether `docker --context <alias> version` answers, with the fix when it does not (`sudo usermod -aG docker <user>`, start the engine, ...). Never starts a VM; skipped without the docker CLI. A problem is a warning (`--strict` fails). `--json`: `docker_contexts`. See [vm.md](vm.md#docker-in-a-devbox) |
 | stale pins | `known_hosts` entries authama wrote for hosts no longer in the manifest |
 | loose keys | key pairs in `~/.ssh` no profile manages. One whose name or comment suggests a devbox (`docker-tunnel`, `devbox`, a hypervisor's name, ...) gets the fix `authama ssh vm adopt-key <key> --hypervisor ... --vm ...` instead of the generic one (or `authama ssh key reserve <key> --for devbox` to keep it for later) |
-| reserved keys | loose keys kept on purpose: reserved with `authama ssh key reserve`, or the key of a devbox declared in `authama.json` without a `vm`. Information, not a warning (`--strict` passes); a reserved key whose file is gone, was replaced by another key, or has since been adopted is a warning with its fix. `--json`: `reserved_keys` |
+| reserved keys | keys no host uses, kept on purpose: a loose key or a profile's own key reserved with `authama ssh key reserve`, or the key of a devbox declared in `authama.json` without a `vm`. Information, not a warning (`--strict` passes); a reserved key whose file is gone, was replaced by another key, or has since been adopted is a warning with its fix. `--json`: `reserved_keys` |
 | `config drift` | whether the rendered block still matches the manifest |
 | `perms` | every managed path whose mode is not what it should be |
 | alias collisions | the same Host alias in more than one profile, so ssh applies only the first (warning) |
 | shadowed hosts | a block above the managed block matches a managed alias, so the manifest's values do not apply (fails the verdict). A `Host` block, top-level options, `Match all`, and a `Match` made only of `host` and `originalhost` criteria (matched against the alias, as ssh does above the managed block) count; a `Match` with any other criterion is not evaluated. A command that changes the manifest prints the same finding as a warning |
 | config collisions | a hand-written `Host` block outside the managed block, above or below it, that names a managed alias: ssh then reads two definitions of one host (fails the verdict). `authama ssh config adopt --dry-run` shows which of those blocks the manifest already reproduces and `authama ssh config adopt` moves them out; one that differs is listed with the line, for you to resolve. `reconcile`, `config render` and every manifest edit print the same finding as a warning. `--json`: `config_collisions` |
 | raw-option overlaps | a `raw_options` key that duplicates a field authama already writes for that host (informational) |
-| dangling keys | declared-but-missing, half a pair, on disk but untracked, unwired |
+| dangling keys | declared-but-missing, half a pair, on disk but untracked, unwired (no host uses it; `authama ssh key reserve <profile>/<key>` keeps one on purpose), and inventory records no manifest key owns |
 | duplicate keys | the same key material under two profiles |
 | stale predecessors | archived keys older than `AUTHAMA_OLD_KEY_MAX_AGE_DAYS` |
-| auth tokens | after the SSH report, under `=== auth tokens ===`: each installed credential file (Composer's `auth.json`, `.npmrc`, Docker's `config.json`, `.git-credentials`, `.netrc`) and whether it is owner-only. A file others can read is a warning, and fails the verdict under `--strict`. The same check, plus `.gitignore` coverage for a project, is `authama token audit` |
+| auth tokens | after the SSH report, under `=== auth tokens ===`: each installed credential file (Composer's `auth.json`, `.npmrc`, Docker's `config.json`, `.git-credentials`, `.netrc`) and whether it is owner-only. A file others can read is a warning, and fails the verdict under `--strict`. Docker's `config.json` is only a note while it holds no credential (its `auths` are empty and a credential store keeps the logins), because Docker's tools write it readable by others each time they save it. The same check, plus `.gitignore` coverage for a project, is `authama token audit` |
 
 ## Exit codes
 
@@ -71,6 +71,8 @@ same enumeration the check walks, so the two cannot disagree about what is manag
 
 Since 0.1.3 it also does the low-risk upkeep, after one confirmation that lists it:
 
+- **Stale records** — drop the inventory record of a key that is in no profile and no longer on disk.
+  A stale record whose key files are still there stays, for `authama ssh clean` or for you to adopt the key.
 - **VM sync** — the same plan as [`authama ssh vm sync`](vm.md#authama-ssh-vm-sync): pin running VM
   hosts, re-install a missing guest key, refresh Docker contexts, and remove the host entry and
   Docker context of a VM that is gone (the manifest is backed up first; key files are never touched;

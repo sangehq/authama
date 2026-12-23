@@ -41,6 +41,10 @@ func (e Env) Checkup(set *tokens.Set, project string) (out []Finding, failed boo
 			out = append(out, Finding{Level: "absent", Target: t, Text: fmt.Sprintf("%s: %s  (absent)", t, path), Path: path})
 			continue
 		}
+		if harmlessDocker(t, path) {
+			out = append(out, Finding{Level: "note", Target: t, Text: dockerNote(t, path), Path: path, Mode: modeString(path)})
+			continue
+		}
 		ok := ownerOnly(path)
 		lvl := "ok"
 		if !ok {
@@ -175,21 +179,55 @@ func permStringOn(windows bool, path string) string {
 	return fmt.Sprintf("0o%o", fi.Mode().Perm())
 }
 
+// harmlessDocker reports a docker config others can read that holds no
+// credential. Docker's own tools write it 0644 each time they save it, so
+// warning about it would come back however often it is fixed.
+func harmlessDocker(target, path string) bool {
+	if target != tokens.Docker || ownerOnly(path) {
+		return false
+	}
+	b, err := os.ReadFile(path)
+	return err == nil && !tokens.DockerHoldsSecret(string(b))
+}
+
+func dockerNote(target, path string) string {
+	return fmt.Sprintf("%s: %s  perms=%s — others can read it, but it holds no credential (doctor --fix still tightens it)",
+		target, path, permString(path))
+}
+
+// LooseHomeFiles are the per-user token files others can read, which doctor
+// --fix makes owner-only: the docker config included, whatever it holds.
+func LooseHomeFiles(e Env) []string {
+	var out []string
+	for _, t := range tokens.Targets() {
+		if path := e.TargetPath(t, ""); exists(path) && !ownerOnly(path) && e.Guard(path) == nil {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
 // HomeFiles is the doctor's view of the token files: each per-user target
 // file that exists, and whether it is owner-only. With fix, a file that is
 // not is chmod'ed to SecretMode first (inside the sandbox in dev mode), and
 // fixed names it. The project-scoped .gitignore check stays in Checkup: the
 // doctor runs from any directory and has no project to judge.
 func (e Env) HomeFiles(fix bool) (out []Finding, failed bool, fixed []string) {
+	if fix {
+		for _, path := range LooseHomeFiles(e) {
+			if perms.SetPerms(path, SecretMode) == nil {
+				fixed = append(fixed, path)
+			}
+		}
+	}
 	for _, t := range tokens.Targets() {
 		path := e.TargetPath(t, "")
 		if !exists(path) {
 			continue
 		}
-		if fix && !ownerOnly(path) && e.Guard(path) == nil {
-			if err := perms.SetPerms(path, SecretMode); err == nil {
-				fixed = append(fixed, path)
-			}
+		if harmlessDocker(t, path) {
+			out = append(out, Finding{Level: "note", Target: t, Text: dockerNote(t, path), Path: path, Mode: modeString(path)})
+			continue
 		}
 		if ownerOnly(path) {
 			out = append(out, Finding{Level: "ok", Target: t, Text: fmt.Sprintf("%s: %s  perms=%s", t, path, permString(path)), Path: path, Mode: modeString(path)})

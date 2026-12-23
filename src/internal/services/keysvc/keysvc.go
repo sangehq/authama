@@ -46,6 +46,8 @@ type Row struct {
 	// Tool is the tool a tool key is for (git, docker, …), "" for a host key.
 	// A tool reads the key itself, so no host wiring it is expected.
 	Tool string
+	// Reserved is set on a declared key kept on purpose while no host uses it.
+	Reserved *manifest.KeyReservation
 	// Vault is the 1Password vault holding the private key, "" for a key on
 	// disk. When set, PrivatePath is never expected to exist.
 	Vault       string
@@ -168,6 +170,7 @@ func (s *Service) row(ref manifest.KeyRef) (Row, error) {
 	}
 	row := Row{
 		Tool:            tool,
+		Reserved:        spec.Reserved,
 		Ref:             ref,
 		Type:            s.m.KeyTypeFor(ref),
 		RotateAfterDays: s.m.RotateAfterDaysFor(ref),

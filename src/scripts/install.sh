@@ -69,11 +69,41 @@ case "$os/$arch" in
   *) err "no release binary for $os on $(uname -m)." ;;
 esac
 
-# Every request retries a transient answer (408, 429, 5xx, a timeout) with
-# backoff: GitHub's release CDN answers 504 for minutes at a time, and on
-# 2026-11-08 that failed both the version lookup and the download in CI. A
-# 404 is not retried, so the API's "no release" still falls through at once.
-CURL_RETRY=(--retry 5 --retry-max-time 90 --connect-timeout 20)
+workdir="$(mktemp -d "${TMPDIR:-/tmp}/authama-install.XXXXXX")"
+trap 'rm -rf "$workdir"' EXIT
+
+# get <url> <file> [curl options]: every request goes through here. It leaves
+# the answer in <file> and the address it ended at in $final_url, or returns
+# non-zero and leaves no file.
+#
+# A transient answer (408, 429, 5xx, a timeout) is retried with backoff:
+# GitHub's release CDN answers 504 for minutes at a time, and on 2026-11-08
+# that failed both the version lookup and the download in CI. A 404 is not
+# retried, so the API's "no release" still falls through at once.
+#
+# The loop is ours because curl's --retry cannot be trusted to report a
+# failure: with it, the curl 8.14.1 macOS ships exits 0 (and reports 0 in
+# %{exitcode}) on a 404, a refused connection and a transfer cut short.
+final_url=""
+get() {
+  local url="$1" file="$2" out rc code wait=1 started=$SECONDS
+  shift 2
+  while :; do
+    rc=0
+    out="$(curl -fsSL --connect-timeout 20 "$@" -o "$file" -w '%{http_code} %{url_effective}' "$url")" || rc=$?
+    code="${out%% *}"
+    final_url="${out#* }"
+    if [ "$rc" = 0 ]; then return 0; fi
+    rm -f "$file"
+    case "$rc/$code" in
+      28/*|*/408|*/429|*/5??) ;;
+      *) return "$rc" ;;
+    esac
+    if [ "$wait" -gt 16 ] || [ $((SECONDS - started + wait)) -gt 90 ]; then return "$rc"; fi
+    sleep "$wait"
+    wait=$((wait * 2))
+  done
+}
 
 # --- version resolution -----------------------------------------------------
 VERSION="${1:-}"
@@ -95,22 +125,29 @@ if [ -z "$VERSION" ]; then
   # into a failed install - intermittently, depending on whether curl had
   # finished writing. awk reads a here-string, so there is no pipeline left for
   # an early exit to break.
-  body="$(curl -fsSL "${CURL_RETRY[@]}" ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json' "$api" || true)"
+  body=""
+  if get "$api" "${workdir}/answer" ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json'; then
+    body="$(cat "${workdir}/answer")"
+  fi
   VERSION="$(awk -F'"' '/"tag_name"/{print $4; exit}' <<<"$body")"
   # The API allows 60 unauthenticated requests an hour per IP, and anyone behind
   # a shared NAT - or on a CI runner - can find that spent and get a 403. The
   # releases/latest web redirect is not counted against it and names the same
   # tag, so fall back to it rather than failing the install.
   if [ -z "$VERSION" ]; then
-    latest="$(curl -fsSLI "${CURL_RETRY[@]}" -o /dev/null -w '%{url_effective}' "https://github.com/${OWNER}/${REPO}/releases/latest" || true)"
-    case "$latest" in */tag/*) VERSION="${latest##*/tag/}" ;; esac
+    if get "https://github.com/${OWNER}/${REPO}/releases/latest" "${workdir}/answer" -I; then
+      case "$final_url" in */tag/*) VERSION="${final_url##*/tag/}" ;; esac
+    fi
   fi
   # No published release yet (a tag whose release run has not finished, say)
   # leaves the highest version tag: vX.Y.Z only, so neither the
   # Go module's src/vX.Y.Z alias nor a pre-release is picked.
   if [ -z "$VERSION" ]; then
     tags="https://api.github.com/repos/${OWNER}/${REPO}/git/matching-refs/tags/v"
-    refs="$(curl -fsSL "${CURL_RETRY[@]}" ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json' "$tags" || true)"
+    refs=""
+    if get "$tags" "${workdir}/answer" ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github+json'; then
+      refs="$(cat "${workdir}/answer")"
+    fi
     # One object per line whatever the JSON's layout, then each "ref": "...".
     VERSION="$(tr ',{}' '\n\n\n' <<<"$refs" \
       | awk -F'"' '$2 == "ref" && $4 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ {sub("refs/tags/v", "", $4); print $4}' \
@@ -136,14 +173,11 @@ sha_check() { # <checksums file> <asset>
   fi
 }
 
-workdir="$(mktemp -d)"
-trap 'rm -rf "$workdir"' EXIT
-
 # No checksums.txt is no proof the download is the release's, so it stops the
 # install. AUTHAMA_INSTALL_NO_VERIFY=1 is the explicit way past that, for a
 # local or mirrored "release" that carries none.
 have_sums=0
-if curl -fsSL "${CURL_RETRY[@]}" "${base}/checksums.txt" -o "${workdir}/checksums.txt" 2>/dev/null; then
+if get "${base}/checksums.txt" "${workdir}/checksums.txt" 2>/dev/null; then
   have_sums=1
 elif [ "${AUTHAMA_INSTALL_NO_VERIFY:-}" = 1 ]; then
   info "warning: checksums.txt not found; installing WITHOUT verification (AUTHAMA_INSTALL_NO_VERIFY=1)."
@@ -156,7 +190,7 @@ fi
 fetch() {
   asset="${1}_${os}_${arch}"
   info "Downloading ${asset} (${VERSION}) ..."
-  curl -fsSL "${CURL_RETRY[@]}" "${base}/${asset}" -o "${workdir}/${asset}" 2>/dev/null || return 1
+  get "${base}/${asset}" "${workdir}/${asset}" 2>/dev/null || return 1
   if [ "$have_sums" = 1 ]; then
     ( cd "$workdir" && sha_check checksums.txt "$asset" ) || err "checksum verification failed for ${asset}"
   fi

@@ -83,7 +83,7 @@ authama token audit               # owner-only modes, .gitignore coverage
 Both:
 
 ```sh
-authama doctor                    # SSH health and token-file modes; --fix repairs modes and syncs VM hosts
+authama doctor                    # SSH health and token-file modes; --fix repairs modes, drops stale records, syncs VM hosts
 authama ssh vm sync --dry-run     # keep VM hosts matching their VMs (--install-schedule: daily)
 authama ssh key reserve docker-tunnel --for devbox   # keep a loose key for later; doctor stops warning
 authama                           # on a terminal: the web UI on this machine, as authama serve

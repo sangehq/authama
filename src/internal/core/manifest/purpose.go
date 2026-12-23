@@ -154,7 +154,10 @@ func checkKeyPurpose(profileName string, k KeySpec) error {
 		if k.Tool != "" || k.ToolKind != "" {
 			return fmt.Errorf("%s: tool and tool_kind are only for role %q", where, RoleTool)
 		}
-		return nil
+		return checkReservation("profiles."+profileName+".keys."+k.Name+".reserved", k.Reserved)
+	}
+	if k.Reserved != nil {
+		return fmt.Errorf("%s: a tool key is never reserved (its tool uses it, so no host is expected)", where)
 	}
 	if k.Tool == "" {
 		return fmt.Errorf("%s: a tool key needs a tool slug (git, docker, …)", where)

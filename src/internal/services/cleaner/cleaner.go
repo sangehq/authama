@@ -9,8 +9,13 @@
 package cleaner
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/sangehq/authama/src/internal/core/inventory"
 	"github.com/sangehq/authama/src/internal/core/manifest"
@@ -103,6 +108,53 @@ func Run(p paths.Paths, out io.Writer, adopt, dryRun bool, beforeWrite func()) e
 	}
 	reportRemaining(out, audit)
 	return nil
+}
+
+// GoneRecords are the fingerprints of the stale inventory records whose key has
+// neither half on disk any more, sorted: what `doctor --fix` drops. It leaves
+// a stale record whose files are still there to `ssh clean`, because that
+// record holds the key's expiry and deployments until someone adopts or
+// deletes the key.
+func GoneRecords(p paths.Paths, m *manifest.Manifest) ([]string, error) {
+	inv, err := inventory.Load(p.Inventory())
+	if err != nil {
+		return nil, err
+	}
+	audit, err := keyaudit.New(m, inv, p.SSHDir).Audit(false)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range audit.ByState(keyaudit.StaleInventory) {
+		rel, ok := strings.CutPrefix(inv.Keys[f.Subject].Path, "~/.ssh/")
+		if !ok {
+			continue
+		}
+		path := filepath.Join(p.SSHDir, filepath.FromSlash(rel))
+		if gone(path) && gone(path+".pub") {
+			out = append(out, f.Subject)
+		}
+	}
+	return out, nil
+}
+
+// gone is true only when the file is known not to exist; one that cannot be
+// looked at counts as there.
+func gone(path string) bool {
+	_, err := os.Lstat(path)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// DropRecords removes inventory records by fingerprint, with the lock held.
+func DropRecords(p paths.Paths, fingerprints []string) error {
+	inv, err := inventory.Load(p.Inventory())
+	if err != nil {
+		return err
+	}
+	for _, fp := range fingerprints {
+		delete(inv.Keys, fp)
+	}
+	return inv.Save(p.Inventory())
 }
 
 // reportRecords lists the inventory records clean is dropping. They are named by

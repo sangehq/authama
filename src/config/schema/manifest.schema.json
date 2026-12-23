@@ -535,6 +535,25 @@
                 "tool_kind": {
                   "type": "string",
                   "description": "The binding (git-signing, docker, ploi, forge, ansible, custom). Empty inherits tool."
+                },
+                "reserved": {
+                  "type": "object",
+                  "description": "Kept on purpose while no host uses it (authama ssh key reserve <profile>/<key>). Not for tool keys.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "for": {
+                      "type": "string",
+                      "description": "What the key is kept for (free text)."
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "Anything else worth remembering about it."
+                    },
+                    "since": {
+                      "type": "string",
+                      "description": "The day it was reserved (YYYY-MM-DD)."
+                    }
+                  }
                 }
               }
             }

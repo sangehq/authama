@@ -489,6 +489,40 @@ func itoa(n int) string {
 	return string(b)
 }
 
+// DockerHoldsSecret reports whether a docker config carries a credential
+// itself, rather than leaving it to a credential store: an auths entry with
+// anything in it, or HttpHeaders or proxies, whose values may embed one. Text
+// it cannot read counts as holding one.
+func DockerHoldsSecret(text string) bool {
+	doc, err := decodeOrdered(text)
+	if err != nil {
+		return true
+	}
+	root, ok := doc.(*object)
+	if !ok {
+		return true
+	}
+	for _, k := range root.keys {
+		switch strings.ToLower(k) { // docker matches its keys in any case
+		case "auths":
+			auths, ok := root.vals[k].(*object)
+			if !ok {
+				return true
+			}
+			for _, registry := range auths.keys {
+				if entry, ok := auths.vals[registry].(*object); !ok || len(entry.keys) > 0 {
+					return true
+				}
+			}
+		case "httpheaders", "proxies":
+			if v, ok := root.vals[k].(*object); !ok || len(v.keys) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // DockerDelegation reads credsStore and credHelpers from a docker config;
 // both are empty when the text is not a JSON object.
 func DockerDelegation(text string) (store string, helpers map[string]string) {

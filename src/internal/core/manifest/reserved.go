@@ -25,6 +25,65 @@ type ReservedKey struct {
 	Since string `json:"since,omitempty"`
 }
 
+// KeyReservation is ReservedKey's counterpart for a key authama manages: it
+// sits on the key's own declaration. It holds no fingerprint, because the
+// inventory already has the key's and a rotation changes it.
+type KeyReservation struct {
+	// For says what the key is kept for ("the CI runner"); free text.
+	For string `json:"for,omitempty"`
+	// Note is anything else worth remembering about it.
+	Note string `json:"note,omitempty"`
+	// Since is the day it was reserved (YYYY-MM-DD).
+	Since string `json:"since,omitempty"`
+}
+
+// ManagedKeyRef reads name as "profile/key" and reports whether that profile
+// declares that key. A bare name is always a file directly in ~/.ssh.
+func ManagedKeyRef(m *Manifest, name string) (KeyRef, bool) {
+	profile, key, ok := strings.Cut(name, "/")
+	if !ok {
+		return KeyRef{}, false
+	}
+	ref := KeyRef{Profile: profile, KeyName: key}
+	_, declared := m.KeySpecFor(ref)
+	return ref, declared
+}
+
+// ReserveManaged sets (or, with nil, drops) the reservation on a declared key,
+// reporting whether the profile declares it.
+func ReserveManaged(m *Manifest, ref KeyRef, r *KeyReservation) bool {
+	p := m.Profiles[ref.Profile]
+	for i := range p.Keys {
+		if p.Keys[i].Name == ref.KeyName {
+			p.Keys[i].Reserved = r
+			m.SetProfile(ref.Profile, p)
+			return true
+		}
+	}
+	return false
+}
+
+// ReleaseUsed drops the reservation of every managed key a host now uses: it
+// was kept for a host, and has one.
+func ReleaseUsed(m *Manifest) error {
+	for _, name := range m.ProfileNames() {
+		for _, k := range m.Profiles[name].Keys {
+			if k.Reserved == nil {
+				continue
+			}
+			ref := KeyRef{Profile: name, KeyName: k.Name}
+			hosts, err := m.HostsForKey(ref)
+			if err != nil {
+				return err
+			}
+			if len(hosts) > 0 {
+				ReserveManaged(m, ref, nil)
+			}
+		}
+	}
+	return nil
+}
+
 // ReservedKeyNames returns the reserved key names, sorted.
 func ReservedKeyNames(m *Manifest) []string {
 	out := make([]string, 0, len(m.ReservedKeys))
@@ -43,8 +102,23 @@ func Reserve(m *Manifest, name string, r ReservedKey) {
 	m.ReservedKeys[name] = r
 }
 
-// Unreserve removes a reservation, reporting whether there was one.
+// IsReserved reports whether name - a file in ~/.ssh, or a managed key as
+// "profile/key" - has a reservation.
+func IsReserved(m *Manifest, name string) bool {
+	if ref, ok := ManagedKeyRef(m, name); ok {
+		spec, _ := m.KeySpecFor(ref)
+		return spec.Reserved != nil
+	}
+	_, ok := m.ReservedKeys[name]
+	return ok
+}
+
+// Unreserve removes a reservation, reporting whether there was one. A managed
+// key is named "profile/key".
 func Unreserve(m *Manifest, name string) bool {
+	if ref, ok := ManagedKeyRef(m, name); ok {
+		return IsReserved(m, name) && ReserveManaged(m, ref, nil)
+	}
 	if _, ok := m.ReservedKeys[name]; !ok {
 		return false
 	}
@@ -101,13 +175,28 @@ func checkReserved(m *Manifest) error {
 			return err
 		}
 		r := m.ReservedKeys[name]
-		for field, v := range map[string]string{"for": r.For, "note": r.Note, "fingerprint": r.Fingerprint, "since": r.Since} {
-			if err := rejectControl("reserved_keys."+name+"."+field, v); err != nil {
-				return err
-			}
-			if len(v) > 200 {
-				return fmt.Errorf("reserved_keys.%s.%s: at most 200 characters", name, field)
-			}
+		if err := checkReservedText("reserved_keys."+name, map[string]string{
+			"for": r.For, "note": r.Note, "fingerprint": r.Fingerprint, "since": r.Since}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkReservation(where string, r *KeyReservation) error {
+	if r == nil {
+		return nil
+	}
+	return checkReservedText(where, map[string]string{"for": r.For, "note": r.Note, "since": r.Since})
+}
+
+func checkReservedText(where string, fields map[string]string) error {
+	for field, v := range fields {
+		if err := rejectControl(where+"."+field, v); err != nil {
+			return err
+		}
+		if len(v) > 200 {
+			return fmt.Errorf("%s.%s: at most 200 characters", where, field)
 		}
 	}
 	return nil

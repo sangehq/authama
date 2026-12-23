@@ -313,6 +313,10 @@ type KeySpec struct {
 	Tool string `json:"tool,omitempty"`
 	// ToolKind is the binding (git-signing, docker, …); empty inherits Tool.
 	ToolKind string `json:"tool_kind,omitempty"`
+	// Reserved marks a key kept on purpose while no host uses it - minted ahead
+	// of a server that does not exist yet, say - so doctor lists it as
+	// information instead of failing on it.
+	Reserved *KeyReservation `json:"reserved,omitempty"`
 }
 
 func (k *KeySpec) UnmarshalJSON(b []byte) error {

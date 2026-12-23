@@ -65,6 +65,9 @@ func (e *Editor) load() (*manifest.Manifest, error) { return manifest.Load(e.p.M
 
 // save validates then writes (so a bad edit can't be persisted).
 func (e *Editor) save(m *manifest.Manifest) error {
+	if err := manifest.ReleaseUsed(m); err != nil {
+		return err
+	}
 	if err := m.Validate(); err != nil {
 		return err
 	}
