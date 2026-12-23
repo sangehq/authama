@@ -588,12 +588,17 @@ func TestEveryWebChangeMatchesItsCommand(t *testing.T) {
 			loose(p)
 			_ = editor.New(p).ReserveKey("loose-vm", manifest.ReservedKey{For: "devbox"})
 		}, nil, nil},
+		{"key reserve, managed", []string{"ssh", "key", "reserve", "work/spare", "--for", "the CI runner", "--yes"},
+			change.KeyReserve("work/spare", "the CI runner", ""), nil, nil, nil},
+		{"key unreserve, managed", []string{"ssh", "key", "unreserve", "work/spare", "--yes"}, change.KeyUnreserve("work/spare"), func(p paths.Paths) {
+			_ = editor.New(p).ReserveManagedKey(manifest.KeyRef{Profile: "work", KeyName: "spare"}, manifest.KeyReservation{For: "the CI runner"})
+		}, nil, nil},
 		{"import", []string{"ssh", "import", importSrc, "--force", "--yes"},
 			change.SSHImport(paths.Paths{}, importSrc, true), nil, nil, nil},
 		{"key root", []string{"ssh", "key", "root", "keys", "--yes"}, change.KeyRoot("keys", "keys"), nil, nil, nil},
 		{"key ack", []string{"ssh", "key", "ack", "work"}, change.KeyAck(keysvc.Selection{Selectors: []string{"work"}}), nil, nil, nil},
 	}
-	if len(cases) != 58 {
+	if len(cases) != 60 {
 		t.Fatalf("%d cases; every change the web offers needs one", len(cases))
 	}
 	for _, tc := range cases {

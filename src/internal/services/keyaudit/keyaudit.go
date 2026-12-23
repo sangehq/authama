@@ -51,6 +51,10 @@ const (
 	Loose = "loose"
 )
 
+// NoteReserved marks a key no host uses that is kept on purpose. Notes returns
+// it where Unwired would be; it is information, never a finding.
+const NoteReserved = "reserved"
+
 // states in report order: the ones that break something first.
 var order = []string{Untracked, Unwired, HalfPair, Missing, Unrecorded, StaleInventory, Loose}
 
@@ -181,7 +185,11 @@ func Notes(row keysvc.Row) []string {
 	// A tool key (git signing, a docker tunnel) is read by its tool, never
 	// named by a host's IdentityFile, so no host is not a fault.
 	if !row.Wired() && row.Tool == "" {
-		out = append(out, Unwired)
+		if row.Reserved != nil {
+			out = append(out, NoteReserved)
+		} else {
+			out = append(out, Unwired)
+		}
 	}
 	return out
 }
@@ -217,6 +225,9 @@ func (s *Service) Audit(strict bool) (Report, error) {
 	stray, misplaced := s.untracked(owned)
 	for _, row := range rows {
 		for _, state := range Notes(row) {
+			if state == NoteReserved {
+				continue // listed under rep.Reserved
+			}
 			f := s.manifestKeyFinding(row, state)
 			// A key that is only in the wrong directory is not missing, and the
 			// usual fix would mint a replacement for a key that still works.
@@ -231,7 +242,7 @@ func (s *Service) Audit(strict bool) (Report, error) {
 	rep.Findings = append(rep.Findings, stray...)
 	rep.Findings = append(rep.Findings, s.staleInventory()...)
 	rep.Findings = append(rep.Findings, s.loose()...)
-	rep.Reserved = s.reserved()
+	rep.Reserved = s.reserved(rows)
 
 	rank := map[string]int{}
 	for i, state := range order {
@@ -270,7 +281,8 @@ func (s *Service) manifestKeyFinding(row keysvc.Row, state string) Finding {
 	case Unwired:
 		f.Detail = "no host uses it, so it is never an IdentityFile"
 		f.Fix = "authama ssh host edit <profile> <alias> --key-name " + row.Ref.KeyName +
-			"   (or: authama ssh key delete " + row.Ref.String() + " --purge)"
+			"   (or keep it for later: authama ssh key reserve " + row.Ref.String() + " --for <what>" +
+			"; or: authama ssh key delete " + row.Ref.String() + " --purge)"
 	}
 	return f
 }

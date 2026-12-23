@@ -21,6 +21,7 @@ type auditProblem struct {
 // folded away.
 type tokenAudit struct {
 	Problems []auditProblem
+	Harmless []auditRow // others can read it, and it holds no credential
 	Passed   []auditRow
 	Absent   []auditRow
 }
@@ -45,6 +46,12 @@ func layOutAudit(fs []tokensvc.Finding) tokenAudit {
 			}
 			seen[key] = true
 			a.Problems = append(a.Problems, auditProblem{Target: f.Target, Path: f.Path, Mode: f.Mode, Missing: f.Missing})
+		case "note":
+			// A file others can read that holds no credential. Composer's
+			// note says nothing about modes, and shows beside its file.
+			if f.Mode != "" {
+				a.Harmless = append(a.Harmless, auditRow{Target: f.Target, Path: f.Path, Mode: f.Mode})
+			}
 		case "ok":
 			a.Passed = append(a.Passed, auditRow{Target: f.Target, Path: f.Path, Mode: f.Mode, Note: composerNote(notes[f.Target])})
 		case "absent":

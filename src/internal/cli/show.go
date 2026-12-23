@@ -199,6 +199,13 @@ func showKey(out io.Writer, keys *keysvc.Service, ref manifest.KeyRef, indent st
 	}
 	if d.Wired() {
 		line("  hosts: %s", strings.Join(d.Hosts, ", "))
+	} else if d.Reserved != nil {
+		line("  hosts: none - kept on purpose")
+		for _, kv := range [][2]string{{"for", d.Reserved.For}, {"note", d.Reserved.Note}, {"since", d.Reserved.Since}} {
+			if kv[1] != "" {
+				line("    %-6s %s", kv[0]+":", kv[1])
+			}
+		}
 	} else {
 		line("  hosts: none - this key is UNWIRED and nothing uses it")
 	}
@@ -267,7 +274,7 @@ func showReserved(out io.Writer, m *manifest.Manifest, inv *inventory.Inventory,
 		return false
 	}
 	for _, r := range rep.Reserved {
-		if r.Name != selector {
+		if r.Managed || r.Name != selector {
 			continue
 		}
 		_, _ = fmt.Fprintf(out, "reserved key %s  (~/.ssh/%s, kept on purpose; no host uses it)\n", r.Name, r.Name)

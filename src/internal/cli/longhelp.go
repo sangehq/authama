@@ -147,13 +147,13 @@ var commandLong = map[string]string{
 		"next render. The host and its other variants stay.",
 	"ssh key": "A profile's keys: `add` declares and mints one, `list` shows every key with its state, `adopt`\n" +
 		"manages a key where it already is, `delete` removes one no host uses, `revoke` takes one off every\n" +
-		"target for good, `lifetime` sets when rotation is due, `reserve` keeps a loose key on purpose, and\n" +
+		"target for good, `lifetime` sets when rotation is due, `reserve` keeps a key no host uses on purpose, and\n" +
 		"`root` moves the directory that holds the profiles.",
 	"ssh key list": "Every key with its fingerprint, the hosts that use it, its expiry and state (new, due, deployed,\n" +
 		"retired). Name a profile, alias or key to narrow it; --new and --since show only the recent ones,\n" +
 		"and --json and --csv print them for a script.",
-	"ssh key unreserve": "Drop a loose key's reservation, so `doctor` lists it as loose again. The key file is left where it\n" +
-		"is.",
+	"ssh key unreserve": "Drop a key's reservation, so `doctor` reports it again, as loose or unwired. The key file is left\n" +
+		"where it is.",
 	"ssh keygen": "Mint the keys a profile or host needs that are missing, into their place under ~/.ssh, and pin the\n" +
 		"reachable hosts' host keys into known_hosts (--no-pin skips that). --force replaces existing keys,\n" +
 		"moving each to old/ after an encrypted backup; --passphrase protects new keys.",

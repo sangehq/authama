@@ -157,7 +157,7 @@ var tips = map[string]string{
 	"key-deploy":               "Installs this key's public half on every host that uses it, then checks that ssh connects with it.",
 	"key-deploy-revoked":       "This key is revoked, so it is never deployed again. Mint or declare a new key instead.",
 	"key-rollback":             "Puts the previous key back on every host and retires this one; use it when a rotation went wrong.",
-	"key-unreserve":            "Previews removing the reservation, so doctor reports this loose key again. The key files stay.",
+	"key-unreserve":            "Previews removing the reservation, so doctor reports this key again. The key files stay.",
 	"key-ack":                  "Previews clearing this key's new label: you have seen it. Its next deploy or rotation makes it new again.",
 	"docker-context":           "Previews creating a Docker context that reaches this host's Docker over ssh. Nothing is written until you confirm.",
 	"doctor-fix":               "Previews what doctor --fix repairs (permissions, missing files and folders). Nothing is written until you confirm.",

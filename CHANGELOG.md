@@ -65,8 +65,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `origin/main` and fail on any difference (sange's Bootstrap 5.3.9 excepted). Where a checkout is
   missing, as in CI, they skip and say why.
 
+- **A Docker `config.json` others can read is a note, not a warning, while it holds no credential.** Docker's
+  tools write the file that way each time they save it, so the warning came back however often it was fixed.
+  One with anything in `auths`, `HttpHeaders` or `proxies`, or that does not parse, still warns, and fails
+  `doctor --strict` and `token audit`. `doctor --fix` makes the file owner-only either way.
+
 ### Fixed
 
+- **`doctor --fix --dry-run` lists the token files it would make owner-only.** It said there was nothing to
+  do while `--fix` went on to change them.
+- **The web UI's "Make it owner-only" button changes the token file.** It ran `doctor --fix` without the token
+  files, so the credential file it was offered for stayed readable by others.
 - **`ssh structure rules add`, `set` and `remove` no longer lose rules.** They changed the rules file
   without authama's lock, so two at once, or one beside the web UI, could write back an old list and drop
   the other's change. They now wait for a running authama command to finish, as other changes do,
@@ -232,6 +241,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`ssh key reserve` keeps a profile's own key on purpose too.** `authama ssh key reserve <profile>/<key>
+  --for "the CI runner"` marks a declared key no host uses yet, such as one minted ahead of a server you
+  have not made. `doctor` lists it under "reserved keys" instead of failing on it as unwired, `key list`
+  and `show` say so, the daily alert leaves it alone, and the web UI's Keys page offers it. A host that
+  starts using the key ends the reservation. It is a new optional `reserved` field on the key's entry in
+  `manifest.json`; an older authama refuses a manifest that has it, so run `key unreserve` before going back.
+- **`doctor --fix` drops the inventory records of keys that are gone**: in no profile, with neither half on
+  disk. It lists them before asking, with the VM sync and the stale pins. The record of a key whose files are
+  still there stays, since it holds the key's expiry and deployments.
 - **Vendor Composer repositories that take a license key.** Five vendor services know their host and what they call each value: `scramble-pro` (satis.dedoc.co), `laravel-nova`, `laravel-spark`, `magento` and `unlock-sh`. So `token set --service scramble-pro --username you@example.com` needs no `--server` and asks for the "License key". After it saves, it prints the `repositories` entry the vendor needs in `composer.json`. `token composer-repo --service <vendor>` adds that entry through `composer config`, and never adds the credential. `token paste` reads a vendor's pasted `auth.json` block or install page from stdin or `--file`, takes the host and user name from it, and asks without echo for the password the paste leaves out. Three settings turn the parts off: `tokens.vendor_presets`, `tokens.composer_repository` (`print` or `off`) and `tokens.paste`. A new vendor is a `composer.vendors` catalog entry. `composer` joins the binaries authama may run.
 
 - **Release binaries for FreeBSD, OpenBSD and NetBSD.** freebsd and openbsd on amd64 and arm64, and

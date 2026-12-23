@@ -265,7 +265,7 @@ directory you run it from is not one of them.
 | Private GitLab or GitHub Enterprise token ignored by Composer | Add the host to `gitlab-domains` / `github-domains` in `composer.json`. |
 | Forgot what is stored where | `authama token list` (every token with its file, masked) or `token show TARGET HOST`. |
 | `token copy` fails in a container or over SSH | There is no clipboard there: use `token show --reveal` or run `copy` on your desktop. |
-| A file is world/group-readable | `authama doctor --fix` (or `chmod 600`). |
+| A file is world/group-readable | `authama doctor --fix` (or `chmod 600`). Docker's `config.json` is only a note while it holds no credential itself. |
 
 ## Shell aliases
 

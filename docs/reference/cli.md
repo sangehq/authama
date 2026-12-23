@@ -134,10 +134,10 @@ Every command also takes the global flag:
     - [`authama ssh key lifetime`](#authama-ssh-key-lifetime) - Set how long a key lives before rotation is due, and count its expiry again
     - [`authama ssh key list`](#authama-ssh-key-list) - Every key with its fingerprint, expiry, hosts and state
     - [`authama ssh key regen-pub`](#authama-ssh-key-regen-pub) - Rebuild public keys from their private key or 1Password item
-    - [`authama ssh key reserve`](#authama-ssh-key-reserve) - Keep a loose ~/.ssh key on purpose (doctor stops calling it loose)
+    - [`authama ssh key reserve`](#authama-ssh-key-reserve) - Keep a key no host uses on purpose (doctor stops reporting it)
     - [`authama ssh key revoke`](#authama-ssh-key-revoke) - Remove a key from every target it is deployed to, and never deploy it again
     - [`authama ssh key root`](#authama-ssh-key-root) - Show or move the directory under ~/.ssh that holds the profile directories
-    - [`authama ssh key unreserve`](#authama-ssh-key-unreserve) - Drop a key's reservation (doctor lists it as loose again)
+    - [`authama ssh key unreserve`](#authama-ssh-key-unreserve) - Drop a key's reservation (doctor reports it again)
   - [`authama ssh keygen`](#authama-ssh-keygen) - Generate a profile's or host's keys
   - [`authama ssh knownhosts`](#authama-ssh-knownhosts) - Pin host keys into the single ~/.ssh/known_hosts trust store
     - [`authama ssh knownhosts init`](#authama-ssh-knownhosts-init) - Pin reachable hosts into known_hosts (TOFU; fingerprints reported)
@@ -505,7 +505,7 @@ Flags:
 
 ```
   -n, --dry-run[=true|false]   with --fix: show what it would do, change nothing
-      --fix[=true|false]       fix first: perms, stale authama pins, and a VM sync (backs up before removing)
+      --fix[=true|false]       fix first: perms, stale authama pins, records of keys that are gone, and a VM sync (backs up before removing)
       --json[=true|false]      machine-readable output (scripting)
       --strict[=true|false]    for CI: treat every dangling-key state as a failure, not only the blocking ones, and fail on a token file others can read
   -y, --yes[=true|false]       with --fix: do the upkeep without confirming (implied when there is no terminal)
@@ -2920,7 +2920,7 @@ Flags:
 
 A profile's keys: `add` declares and mints one, `list` shows every key with its state, `adopt`
 manages a key where it already is, `delete` removes one no host uses, `revoke` takes one off every
-target for good, `lifetime` sets when rotation is due, `reserve` keeps a loose key on purpose, and
+target for good, `lifetime` sets when rotation is due, `reserve` keeps a key no host uses on purpose, and
 `root` moves the directory that holds the profiles.
 
 ```
@@ -2936,10 +2936,10 @@ Subcommands:
 - [`lifetime`](#authama-ssh-key-lifetime) - Set how long a key lives before rotation is due, and count its expiry again
 - [`list`](#authama-ssh-key-list) - Every key with its fingerprint, expiry, hosts and state
 - [`regen-pub`](#authama-ssh-key-regen-pub) - Rebuild public keys from their private key or 1Password item
-- [`reserve`](#authama-ssh-key-reserve) - Keep a loose ~/.ssh key on purpose (doctor stops calling it loose)
+- [`reserve`](#authama-ssh-key-reserve) - Keep a key no host uses on purpose (doctor stops reporting it)
 - [`revoke`](#authama-ssh-key-revoke) - Remove a key from every target it is deployed to, and never deploy it again
 - [`root`](#authama-ssh-key-root) - Show or move the directory under ~/.ssh that holds the profile directories
-- [`unreserve`](#authama-ssh-key-unreserve) - Drop a key's reservation (doctor lists it as loose again)
+- [`unreserve`](#authama-ssh-key-unreserve) - Drop a key's reservation (doctor reports it again)
 
 ## authama ssh key ack
 
@@ -3159,8 +3159,12 @@ The reservation lives in manifest.json under reserved_keys, with the public key'
 fingerprint, so doctor notices if the file is replaced or removed. The key file itself
 is never read beyond its .pub, moved or changed. Reserving a reserved key updates it.
 
+A key a profile declares but no host uses - minted ahead of a server you have not made
+yet - is named <profile>/<key>. doctor then stops failing on it as unwired; the
+reservation sits on the key's own entry in manifest.json and goes when a host takes the key.
+
 ```
-authama ssh key reserve <name|path> [flags]
+authama ssh key reserve <name|path|profile/key> [flags]
 ```
 
 Examples:
@@ -3168,6 +3172,7 @@ Examples:
 ```sh
   authama ssh key reserve docker-tunnel --for devbox --note "Docker VM, later"
   authama ssh key reserve ~/.ssh/old-laptop --dry-run
+  authama ssh key reserve work/work_ci-ed25519 --for "the CI runner, not made yet"
 ```
 
 Flags:
@@ -3252,11 +3257,11 @@ Flags:
 
 ## authama ssh key unreserve
 
-Drop a loose key's reservation, so `doctor` lists it as loose again. The key file is left where it
-is.
+Drop a key's reservation, so `doctor` reports it again, as loose or unwired. The key file is left
+where it is.
 
 ```
-authama ssh key unreserve <name> [flags]
+authama ssh key unreserve <name|profile/key> [flags]
 ```
 
 Examples:

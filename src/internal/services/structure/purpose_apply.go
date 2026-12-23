@@ -126,6 +126,7 @@ func applyOnePurpose(p paths.Paths, m *manifest.Manifest, mv Move, backup string
 	spec.Tool = mv.Tool
 	spec.ToolKind = kind
 	spec.Path = ""
+	spec.Reserved = nil // a tool key is in use by its tool
 	replaced := false
 	for i, k := range prof.Keys {
 		if k.Name == mv.Name {

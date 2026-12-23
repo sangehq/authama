@@ -187,7 +187,8 @@ func newKeyAddCmd() *cobra.Command {
 				_, _ = fmt.Fprintf(out, "wired to host %s\n", host)
 			} else {
 				_, _ = fmt.Fprintf(out, "UNWIRED: no host uses %s yet. Wire it with:\n"+
-					"  authama ssh host edit %s <alias> --key-name %s\n", ref, profile, name)
+					"  authama ssh host edit %s <alias> --key-name %s\n"+
+					"or keep it for later: authama ssh key reserve %s --for <what>\n", ref, profile, name, ref)
 			}
 			return applyManifestEdit(c, p)
 		},
@@ -312,14 +313,14 @@ func writeKeyTable(out io.Writer, rows []keysvc.Row, rec map[string]recency.Stat
 	_ = tw.Flush()
 }
 
-// writeReserved lists the loose keys kept on purpose under the key table.
+// writeReserved lists the keys kept on purpose under the key table.
 func writeReserved(out io.Writer, m *manifest.Manifest, inv *inventory.Inventory, sshDir string,
 	planned map[string]manifest.ReservedKey) {
 	rep, err := keyaudit.New(m, inv, sshDir).WithPlanned(planned).Audit(false)
 	if err != nil || len(rep.Reserved) == 0 {
 		return
 	}
-	_, _ = fmt.Fprintln(out, "\nreserved (loose keys in ~/.ssh kept on purpose; `authama ssh key unreserve` drops one):")
+	_, _ = fmt.Fprintln(out, "\nreserved (kept on purpose; `authama ssh key unreserve` drops one):")
 	for _, r := range rep.Reserved {
 		_, _ = fmt.Fprintln(out, "  "+r.Line())
 	}

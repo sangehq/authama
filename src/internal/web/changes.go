@@ -342,6 +342,19 @@ func buildChange(f url.Values, h home) (change.Change, error) {
 		errs = append(errs, err)
 		return v
 	}
+	// keyOrRef is the key field as a loose key's name or a managed key's
+	// "profile/key", each part held to the same rule as any other name.
+	keyOrRef := func() string {
+		profile, key, managed := strings.Cut(strings.TrimSpace(f.Get("key")), "/")
+		if !managed {
+			return n("key")
+		}
+		for _, part := range []string{profile, key} {
+			_, err := name(url.Values{"key": {part}}, "key")
+			errs = append(errs, err)
+		}
+		return profile + "/" + key
+	}
 	pl := func(field string) string {
 		v, err := plain(f, field)
 		errs = append(errs, err)
@@ -519,9 +532,9 @@ func buildChange(f url.Values, h home) (change.Change, error) {
 		if len(forWhat) > 200 || len(note) > 200 {
 			errs = append(errs, badForm("for and note are at most 200 characters"))
 		}
-		ch = change.KeyReserve(n("key"), forWhat, note)
+		ch = change.KeyReserve(keyOrRef(), forWhat, note)
 	case "key-unreserve":
-		ch = change.KeyUnreserve(n("key"))
+		ch = change.KeyUnreserve(keyOrRef())
 	case "key-ack":
 		// A category narrows the form's "every key" to its keys.
 		switch {

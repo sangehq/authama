@@ -392,7 +392,7 @@ documentation, the source and the licences.
 | Overview | the state rows (`overview.Rows`), each problem with the command that fixes it and a button that previews the fix or opens the page that makes it (`init` and `migrate` stay CLI-only); counts; key health, auth tokens and snapshots; quick actions; hosts by profile; the newest file events; keys due for rotation; recent changes |
 | Profiles | each profile's category, key scope, key store, and host and key counts. **Add** takes a code (`--code`); **Delete, revoking or purging…** runs `ssh profile delete --revoke/--purge` as a job |
 | Hosts | every host by profile, with its extra names, how ssh reaches it (`vm`, `cloudflared`, `direct`, `jump <host>`) and each of its other routes (a variant such as `warp-<alias>`) as a row under it. **Add a host** generates the alias from an environment and role when it is left empty (`--env`, `--role`); **Add a VM host** takes a key name (`--key-name`); **Add hosts in bulk** takes tags and can reconcile after (`--tag`, `--reconcile`, always `--no-pin`). A host's page shows its manifest entry, its deployments, the block rendered into `~/.ssh/config`, and the host keys pinned for it; its Delete links to `ssh host delete --revoke/--purge` as a job |
-| Keys | every key with its fingerprint and expiry, and the reserved keys (loose keys kept on purpose). A key's page shows its public key and fingerprint, each with a copy button, where the key is deployed and every operation that touched it. A `.pub` that is not a single public key line is not shown |
+| Keys | every key with its fingerprint and expiry, and the reserved keys (keys no host uses, kept on purpose). A key's page shows its public key and fingerprint, each with a copy button, where the key is deployed and every operation that touched it. A `.pub` that is not a single public key line is not shown |
 | Snapshots | every snapshot. A snapshot's page diffs it against `~/.ssh` now or against another snapshot |
 | History | the [`history`](history.md), filtered the same way. An operation's page shows its events and the manifest before and after |
 | VMs | the VM hosts and their VMs' state, their Docker contexts (with an on-demand engine check), the pending `ssh vm sync` plan, the enabled hypervisors and their VMs, the declared devboxes (planned ones without a VM yet), the reserved keys, the loose keys that could be adopted, and whether the daily sync is scheduled |
@@ -459,7 +459,7 @@ These changes can be made from the pages:
 | Edit a host's hostname, user, port or tags, and under *More options* its key name, provider, token variable or proxy (*None* clears it) | the host's page | `authama ssh host edit [--key-name] [--provider] [--token-env] [--proxy]` |
 | Delete a host and its pins | the host's page | `authama ssh host delete --yes` |
 | Delete a declared key that no host uses | Keys | `authama ssh key delete --yes` |
-| Reserve a loose key (keep it on purpose) | Keys | `authama ssh key reserve <key> --for … --note … --yes` |
+| Reserve a loose key, or a profile's key no host uses (keep it on purpose) | Keys | `authama ssh key reserve <key> --for … --note … --yes` |
 | Drop a key's reservation | Keys | `authama ssh key unreserve <key> --yes` |
 | Re-render `~/.ssh/config` | Overview, SSH config | `authama ssh config render --yes` |
 | Take out hand-written `Host` blocks the managed block already reproduces (the config is copied first; a block that differs stays and is listed) | SSH config | `authama ssh config adopt --yes` |
@@ -471,7 +471,7 @@ These changes can be made from the pages:
 | Add a key, optionally wired to a host | Keys | `authama ssh key add` |
 | Prune old snapshots | Snapshots | `authama ssh snapshots prune --keep` |
 | Restore a snapshot | the snapshot's page | `authama ssh snapshots restore <id> --yes` |
-| Fix file modes | Doctor | `authama doctor --fix` |
+| Fix file modes, token files included, and drop the records of keys that are gone | Doctor, Auth tokens | `authama doctor --fix` |
 | Write an editable `providers.json` | Doctor | `authama ssh providers --export` |
 | Create a starter `authama.json` | Settings, when there is none | `authama settings init` |
 | Make or revoke an API token | API tokens | `authama api token create <name>`, `revoke <name>` |

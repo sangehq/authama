@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
 	"github.com/sangehq/authama/src/internal/platform"
+	"github.com/sangehq/authama/src/internal/services/cleaner"
 	"github.com/sangehq/authama/src/internal/services/doctor"
 	"github.com/sangehq/authama/src/internal/services/knownhosts"
 	"github.com/sangehq/authama/src/internal/services/tokensvc"
@@ -50,7 +52,7 @@ func newDoctorCmd() *cobra.Command {
 			if fix {
 				// --fix changes modes in the config home and ~/.ssh, so it is a
 				// mutation like any other: serialized, and on the record. Its
-				// upkeep - vm sync, stale pins - is worked out first, asked
+				// upkeep - vm sync, stale pins and records - is worked out first, asked
 				// about without the lock, then worked out again under it.
 				up, err := planUpkeep(p, m)
 				if err != nil {
@@ -64,7 +66,7 @@ func newDoctorCmd() *cobra.Command {
 							return err
 						}
 						agreed = false
-						_, _ = fmt.Fprintln(out, "skipped the VM sync and the stale pins; fixing perms only")
+						_, _ = fmt.Fprintln(out, "skipped the VM sync, the stale pins and the stale records; fixing perms only")
 					}
 				}
 				lockForMutation(p)
@@ -126,7 +128,7 @@ func newDoctorCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&fix, "fix", false, "fix first: perms, stale authama pins, and a VM sync (backs up before removing)")
+	cmd.Flags().BoolVar(&fix, "fix", false, "fix first: perms, stale authama pins, records of keys that are gone, and a VM sync (backs up before removing)")
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "with --fix: show what it would do, change nothing")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "with --fix: do the upkeep without confirming (implied when there is no terminal)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "machine-readable output (scripting)")
@@ -136,19 +138,23 @@ func newDoctorCmd() *cobra.Command {
 }
 
 // upkeep is what doctor --fix does beyond perms: the VM sync, and removing
-// tagged pins no manifest host uses.
+// tagged pins no manifest host uses and inventory records of keys that are gone.
 type upkeep struct {
 	sync      *vmsync.Syncer
 	plan      vmsync.Plan
 	stalePins int
+	records   []string // fingerprints, see cleaner.GoneRecords
 }
 
-func (u upkeep) empty() bool { return u.plan.Empty() && u.stalePins == 0 }
+func (u upkeep) empty() bool { return u.plan.Empty() && u.stalePins == 0 && len(u.records) == 0 }
 
 func (u upkeep) lines() []string {
 	out := u.plan.Lines()
 	if u.stalePins > 0 {
 		out = append(out, fmt.Sprintf("remove %d stale authama pin(s) from known_hosts (hosts no longer in the manifest)", u.stalePins))
+	}
+	for _, fp := range u.records {
+		out = append(out, "drop the inventory record "+fp+" (its key left the manifest and the disk)")
 	}
 	return out
 }
@@ -164,6 +170,9 @@ func planUpkeep(p paths.Paths, m *manifest.Manifest) (upkeep, error) {
 	if m != nil {
 		if c, err := knownhosts.New(p.SSHDir).PruneCandidates(m); err == nil {
 			u.stalePins = len(c)
+		}
+		if fps, err := cleaner.GoneRecords(p, m); err == nil {
+			u.records = fps
 		}
 	}
 	return u, nil
@@ -194,8 +203,37 @@ func runUpkeep(p paths.Paths, up upkeep, w io.Writer) error {
 				_, _ = fmt.Fprintf(w, "done: removed %d stale authama pin(s) from known_hosts\n", n)
 			}
 		}
+		if err := dropGoneRecords(p, m, up.records, w); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
+}
+
+// dropGoneRecords drops the agreed records that are still stale now.
+func dropGoneRecords(p paths.Paths, m *manifest.Manifest, agreed []string, w io.Writer) error {
+	if len(agreed) == 0 {
+		return nil
+	}
+	now, err := cleaner.GoneRecords(p, m)
+	if err != nil {
+		return err
+	}
+	var drop []string
+	for _, fp := range now {
+		if slices.Contains(agreed, fp) {
+			drop = append(drop, fp)
+		}
+	}
+	if len(drop) == 0 {
+		return nil
+	}
+	snapshotBeforeMutation(p)
+	if err := cleaner.DropRecords(p, drop); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(w, "done: dropped %d inventory record(s) of keys that are gone\n", len(drop))
+	return nil
 }
 
 func doctorFixDryRun(c *cobra.Command, p paths.Paths, m *manifest.Manifest, svc *doctor.Service) error {
@@ -207,6 +245,10 @@ func doctorFixDryRun(c *cobra.Command, p paths.Paths, m *manifest.Manifest, svc 
 		_, _ = fmt.Fprintln(out, "  - fix the mode of "+issue)
 		n++
 	}
+	for _, path := range tokensvc.LooseHomeFiles(tokensvc.NewEnv(p, tokenGetenv, tokenLookup, "")) {
+		_, _ = fmt.Fprintln(out, "  - make the token file owner-only: "+path)
+		n++
+	}
 	up, err := planUpkeep(p, m)
 	if err != nil {
 		return err
@@ -216,7 +258,7 @@ func doctorFixDryRun(c *cobra.Command, p paths.Paths, m *manifest.Manifest, svc 
 		n++
 	}
 	if n == 0 {
-		_, _ = fmt.Fprintln(out, "  nothing: modes, pins and VM hosts are all in order")
+		_, _ = fmt.Fprintln(out, "  nothing: modes, pins, records and VM hosts are all in order")
 	}
 	for _, note := range up.plan.Notes {
 		_, _ = fmt.Fprintln(out, "note: "+note)

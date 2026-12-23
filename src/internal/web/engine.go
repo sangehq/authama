@@ -358,6 +358,9 @@ type KeysView struct {
 	Rows     []keysvc.Row
 	Reserved []keyaudit.Reserved
 	Loose    []keyaudit.LooseKey
+	// Unwired are the managed keys no host uses that are not reserved, as
+	// "profile/key", for the reserve form.
+	Unwired []string
 	// Public is each key's public key line, by its ref, for the copy action:
 	// only a line that is a public key, so a mislabelled file never reaches
 	// the page.
@@ -476,6 +479,9 @@ func (e AppEngine) Keys() (KeysView, error) {
 		Recency:       keysvc.Recency(m, inv, e.P.Inventory(), rows, recency.FromEnv(nil), time.Now()),
 		RecordsNotice: keysvc.RecordsUnreadable(e.P.Inventory())}
 	for _, r := range rows {
+		if slices.Contains(keyaudit.Notes(r), keyaudit.Unwired) {
+			v.Unwired = append(v.Unwired, r.Ref.String())
+		}
 		if !slices.Contains(v.Profiles, r.Ref.Profile) {
 			v.Profiles = append(v.Profiles, r.Ref.Profile)
 		}

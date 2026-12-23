@@ -12,16 +12,18 @@ import (
 	"github.com/sangehq/authama/src/internal/services/editor"
 )
 
-// newKeyReserveCmd keeps a loose ~/.ssh key on purpose: a standby key for a
-// devbox that does not exist yet. doctor then reports it as information, not
-// a loose key, and `vm adopt-key`/`vm sync` release the reservation when they
-// adopt it. Only the manifest changes; the key file is never touched.
+// newKeyReserveCmd keeps a key no host uses on purpose: a loose ~/.ssh key, or
+// one a profile declares, for a machine that does not exist yet. doctor then
+// reports it as information, not a loose or unwired key. `vm adopt-key` and
+// `vm sync` release a loose key's reservation when they adopt it, and a host
+// taking a declared key releases that one's. Only the manifest changes; the
+// key file is never touched.
 func newKeyReserveCmd() *cobra.Command {
 	var forWhat, note string
 	var dryRun, yes bool
 	cmd := &cobra.Command{
-		Use:   "reserve <name|path>",
-		Short: "Keep a loose ~/.ssh key on purpose (doctor stops calling it loose)",
+		Use:   "reserve <name|path|profile/key>",
+		Short: "Keep a key no host uses on purpose (doctor stops reporting it)",
 		Long: "reserve records that a key file directly in ~/.ssh - one no Host block uses - is kept\n" +
 			"deliberately, for example for a devbox VM you have not made yet. doctor then lists it\n" +
 			"under \"reserved keys\" as information instead of a loose key (and --strict passes),\n" +
@@ -29,14 +31,13 @@ func newKeyReserveCmd() *cobra.Command {
 			"The argument is the file's name (docker-tunnel), ~/.ssh/docker-tunnel, or its .pub.\n" +
 			"The reservation lives in manifest.json under reserved_keys, with the public key's\n" +
 			"fingerprint, so doctor notices if the file is replaced or removed. The key file itself\n" +
-			"is never read beyond its .pub, moved or changed. Reserving a reserved key updates it.",
+			"is never read beyond its .pub, moved or changed. Reserving a reserved key updates it.\n\n" +
+			"A key a profile declares but no host uses - minted ahead of a server you have not made\n" +
+			"yet - is named <profile>/<key>. doctor then stops failing on it as unwired; the\n" +
+			"reservation sits on the key's own entry in manifest.json and goes when a host takes the key.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			p, err := resolvePaths(c)
-			if err != nil {
-				return err
-			}
-			name, fp, err := change.ResolveReserve(p, args[0])
 			if err != nil {
 				return err
 			}
@@ -44,12 +45,20 @@ func newKeyReserveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			t, err := change.ResolveReserveTarget(p, m, args[0])
+			if err != nil {
+				return err
+			}
 			verb := "reserve"
-			if _, ok := m.ReservedKeys[name]; ok {
+			if manifest.IsReserved(m, t.Name) {
 				verb = "update the reservation of"
 			}
-			r := change.ReservationFor(forWhat, note, fp, time.Now())
-			summary := fmt.Sprintf("key reserve will %s ~/.ssh/%s (%s)", verb, name, fp)
+			now := time.Now()
+			r := change.ReservationFor(forWhat, note, t.Fingerprint, now)
+			summary := fmt.Sprintf("key reserve will %s %s", verb, t)
+			if t.Fingerprint != "" {
+				summary += " (" + t.Fingerprint + ")"
+			}
 			if r.For != "" {
 				summary += "\n  for:  " + r.For
 			}
@@ -66,15 +75,18 @@ func newKeyReserveCmd() *cobra.Command {
 				return err
 			}
 			lockForMutation(p)
-			if again, _, err := change.ResolveReserve(p, args[0]); err != nil {
-				return err
-			} else if again != name {
-				return errors.New("~/.ssh changed while you were asked; run it again")
-			}
-			if err := editor.New(p).ReserveKey(name, r); err != nil {
+			if m, err = manifest.Load(p.Manifest()); err != nil {
 				return err
 			}
-			_, _ = fmt.Fprintf(c.OutOrStdout(), "reserved ~/.ssh/%s; doctor reports it as kept on purpose\n", name)
+			if again, err := change.ResolveReserveTarget(p, m, args[0]); err != nil {
+				return err
+			} else if again != t {
+				return errors.New("the key changed while you were asked; run it again")
+			}
+			if err := change.Reserve(p, t, forWhat, note, now); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(c.OutOrStdout(), "reserved %s; doctor reports it as kept on purpose\n", t)
 			return nil
 		},
 	}
@@ -86,12 +98,12 @@ func newKeyReserveCmd() *cobra.Command {
 	return cmd
 }
 
-// newKeyUnreserveCmd drops a reservation: doctor lists the key as loose again.
+// newKeyUnreserveCmd drops a reservation: doctor reports the key again.
 func newKeyUnreserveCmd() *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
-		Use:   "unreserve <name>",
-		Short: "Drop a key's reservation (doctor lists it as loose again)",
+		Use:   "unreserve <name|profile/key>",
+		Short: "Drop a key's reservation (doctor reports it again)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			p, err := resolvePaths(c)
@@ -103,10 +115,10 @@ func newKeyUnreserveCmd() *cobra.Command {
 				return err
 			}
 			name := args[0]
-			if _, ok := m.ReservedKeys[name]; !ok {
+			if !manifest.IsReserved(m, name) {
 				return fmt.Errorf("%s is not a reserved key (see `authama ssh key list`)", name)
 			}
-			if err := confirmChange(c, "key unreserve will drop the reservation of ~/.ssh/"+name+
+			if err := confirmChange(c, "key unreserve will drop the reservation of "+name+
 				"\n  - only manifest.json changes; the key file is not touched", yes); err != nil {
 				return err
 			}
