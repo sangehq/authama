@@ -47,10 +47,18 @@ func aclOwner(getenv func(string) string, current func() (*user.User, error)) st
 // the file carries both the inherited ACEs and the new one. The broad-principal
 // removals come last and are individually optional - removing an ACE that is not
 // there is a no-op - so they are separated from the two that must succeed.
-func icaclsCommands(path, owner string) (required [][]string, optional [][]string) {
+//
+// A folder's grant is passed on to what is in it, (OI)(CI). Dropping a folder's
+// inherited ACEs also drops them from its files, and a grant on the folder alone
+// left those with an empty DACL: no access for anyone, their owner included.
+func icaclsCommands(path, owner string, dir bool) (required [][]string, optional [][]string) {
+	rights := ":F"
+	if dir {
+		rights = ":(OI)(CI)F"
+	}
 	required = [][]string{
 		{"icacls", path, "/inheritance:r"},
-		{"icacls", path, "/grant:r", owner + ":F"},
+		{"icacls", path, "/grant:r", owner + rights},
 	}
 	for _, p := range broadPrincipals {
 		optional = append(optional, []string{"icacls", path, "/remove:g", p})

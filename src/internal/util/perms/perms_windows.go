@@ -21,7 +21,7 @@ func SetPerms(path string, _ os.FileMode) error {
 	if owner == "" {
 		return fmt.Errorf("cannot determine the current user to grant %s to", path)
 	}
-	required, optional := icaclsCommands(path, owner)
+	required, optional := icaclsCommands(path, owner, isDir(path))
 	for _, argv := range required {
 		if err := exec.Command(argv[0], argv[1:]...).Run(); err != nil {
 			return fmt.Errorf("%v failed for %s: %w", argv[1:], path, err)
@@ -32,6 +32,11 @@ func SetPerms(path string, _ os.FileMode) error {
 		_ = exec.Command(argv[0], argv[1:]...).Run()
 	}
 	return nil
+}
+
+func isDir(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir()
 }
 
 // PermsOK is the ACL check for a private mode (no group or other bits): only
