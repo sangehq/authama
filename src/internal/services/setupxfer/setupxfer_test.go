@@ -13,6 +13,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
 	"github.com/sangehq/authama/src/internal/util/paths"
+	"github.com/sangehq/authama/src/internal/util/strictjson"
 )
 
 func home(t *testing.T) paths.Paths {
@@ -194,6 +195,30 @@ func TestParseRefusals(t *testing.T) {
 		if _, err := Parse([]byte(body)); err == nil {
 			t.Errorf("%s: parsed", name)
 		}
+	}
+}
+
+// A document from a newer authama is refused with its version and the update.
+func TestParseSaysWhenTheDocumentIsNewer(t *testing.T) {
+	for name, body := range map[string]string{
+		"document version": `{"format":"authama-setup","version":2,"authama":"v9.1.0"}`,
+		"document field":   `{"format":"authama-setup","version":1,"authama":"v9.1.0","added_later":1}`,
+		"manifest field":   `{"format":"authama-setup","version":1,"authama":"v9.1.0","manifest":{"profiles":{"p":{"added_later":1}}}}`,
+	} {
+		_, err := Parse([]byte(body))
+		if err == nil {
+			t.Errorf("%s: parsed", name)
+			continue
+		}
+		for _, want := range []string{`exported by authama "v9.1.0"`, strictjson.UpdateURL} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: %q does not say %q", name, err, want)
+			}
+		}
+	}
+	// Not newer, so no word about updating.
+	if _, err := Parse([]byte(`{"format":"authama-setup","version":1,"secrets":true}`)); err == nil || strings.Contains(err.Error(), strictjson.UpdateURL) {
+		t.Errorf("a refusal that has nothing to do with the version: %v", err)
 	}
 }
 

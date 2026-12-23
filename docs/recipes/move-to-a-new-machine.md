@@ -2,6 +2,10 @@
 
 Everything - profiles, hosts, keys and token values - from the old laptop to the new one, in one encrypted file.
 
+Both machines need the same authama, or a newer one on the new machine: an older authama refuses a file that
+holds a setting it does not know. v0.1.0 has no `setup` command at all, and refuses a `manifest.json` copied by
+hand from a newer one. Compare `authama version` on both, and [install](../installation.md) the newer one first.
+
 On the old machine:
 
 ```sh

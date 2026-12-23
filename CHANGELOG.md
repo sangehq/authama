@@ -32,6 +32,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A file from a newer authama says so.** `manifest.json`, `inventory.json` or a setup import holding a field
+  this authama does not know was refused with only the field's name. The error now says it is a typo or that a
+  newer authama wrote the file, where to download the update, and, for a setup document, the version that
+  exported it. `setup export --out` prints the version the other machine needs. v0.1.0 keeps its short message.
 - **`make ci` checks for known vulnerabilities.** A new `make vuln` target runs govulncheck (pinned to v1.10.0) over authama's code, and `make ci`, which both test checks run, now includes it. It reports a vulnerable dependency only when authama's own calls reach the vulnerable code, and it needs the network (vuln.go.dev).
 - **Dependencies:** the MCP Go SDK moves to 1.9.1, `golang.org/x/crypto` to 0.62.0, `golang.org/x/sys` to 0.51.0
   and modernc.org/sqlite to 1.64.0.

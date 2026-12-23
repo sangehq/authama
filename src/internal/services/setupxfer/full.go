@@ -16,6 +16,7 @@ import (
 	"github.com/sangehq/authama/src/internal/services/settings"
 	"github.com/sangehq/authama/src/internal/util/paths"
 	"github.com/sangehq/authama/src/internal/util/secrets"
+	"github.com/sangehq/authama/src/internal/util/strictjson"
 )
 
 // FullResult is a full export written.
@@ -105,7 +106,7 @@ func OpenFull(p paths.Paths, path string, passphrase []byte, replacedDir string,
 	if len(f.Inventory) > 0 {
 		var inv inventory.Inventory
 		if err := json.Unmarshal(f.Inventory, &inv); err != nil {
-			return nil, fmt.Errorf("the export's inventory does not parse: %w", err)
+			return nil, fmt.Errorf("the export's inventory does not parse: %w", strictjson.Explain(err))
 		}
 	}
 	return f, nil

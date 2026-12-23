@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/sangehq/authama/src/internal/util/strictjson"
 )
 
 const schemaVersion = 1
@@ -141,7 +143,7 @@ func Load(path string) (*Inventory, error) {
 	}
 	var inv Inventory
 	if err := json.Unmarshal(data, &inv); err != nil {
-		return nil, fmt.Errorf("inventory failed validation: %s: %w", path, err)
+		return nil, fmt.Errorf("inventory failed validation: %s: %w", path, strictjson.Explain(err))
 	}
 	if inv.Keys == nil {
 		inv.Keys = map[string]KeyRecord{}

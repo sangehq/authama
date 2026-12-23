@@ -189,7 +189,8 @@ reservations is unchanged. Older authama versions (0.1.3 and earlier) refuse a m
 
 A key a profile declares is reserved on its own entry in `keys` instead, as `reserved` with the same `for`,
 `note` and `since` (`authama ssh key reserve <profile>/<key>`). authama drops it when a host starts using the
-key, and a tool key cannot have one. An authama older than this field refuses a manifest that has it.
+key, and a tool key cannot have one. An authama older than this field refuses a manifest that has it, so update authama on a machine
+before giving it this one's `manifest.json`.
 
 ### `defaults`
 

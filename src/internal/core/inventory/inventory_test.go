@@ -68,6 +68,8 @@ func TestLoadDefaultsAndForbid(t *testing.T) {
 	_ = os.WriteFile(p, []byte(`{"keys":{"k":{"profile":"p","path":"x","bogus":1}}}`), 0o600)
 	if _, err := Load(p); err == nil {
 		t.Error("unknown field should be rejected")
+	} else if !strings.Contains(err.Error(), "newer authama") {
+		t.Errorf("the refusal does not mention a newer authama: %v", err)
 	}
 }
 

@@ -33,6 +33,7 @@ import (
 	"github.com/sangehq/authama/src/internal/core/tokens"
 	"github.com/sangehq/authama/src/internal/services/settings"
 	"github.com/sangehq/authama/src/internal/util/paths"
+	"github.com/sangehq/authama/src/internal/util/strictjson"
 )
 
 // Format names a setup document; Version is the one this build writes and reads.
@@ -200,20 +201,24 @@ func Parse(b []byte) (Doc, error) {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&d); err != nil {
-		return d, fmt.Errorf("not a setup document: %w", err)
+		return d, d.explain(fmt.Errorf("not a setup document: %w", strictjson.Explain(err)))
 	}
 	if d.Format != Format {
 		return d, fmt.Errorf("not a setup document (format %q, want %q)", d.Format, Format)
 	}
 	if d.Version != Version {
-		return d, fmt.Errorf("this build reads setup documents of version %d, not %d", Version, d.Version)
+		err := fmt.Errorf("this build reads setup documents of version %d, not %d", Version, d.Version)
+		if d.Version > Version {
+			err = fmt.Errorf("%w (%s)", err, strictjson.UpdateHint)
+		}
+		return d, d.explain(err)
 	}
 	if d.Secrets {
 		return d, errors.New("the document says it holds secrets; a setup document never does (a full export is an encrypted .age file)")
 	}
 	if len(d.Manifest) > 0 {
 		if _, err := parseManifest(d.Manifest); err != nil {
-			return d, err
+			return d, d.explain(err)
 		}
 	}
 	if len(d.Tokens) > 0 {
@@ -238,10 +243,19 @@ func Parse(b []byte) (Doc, error) {
 	return d, nil
 }
 
+// explain names the authama that made the document in an error that asks for
+// an update, so the reader knows which version to update to.
+func (d Doc) explain(err error) error {
+	if d.Authama == "" || !strings.Contains(err.Error(), strictjson.UpdateHint) {
+		return err
+	}
+	return fmt.Errorf("%w; it was exported by authama %q", err, d.Authama)
+}
+
 func parseManifest(b []byte) (*manifest.Manifest, error) {
 	var m manifest.Manifest
 	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, fmt.Errorf("the document's manifest does not parse: %w", err)
+		return nil, fmt.Errorf("the document's manifest does not parse: %w", strictjson.Explain(err))
 	}
 	if err := m.Validate(); err != nil {
 		return nil, fmt.Errorf("the document's manifest is not valid: %w", err)

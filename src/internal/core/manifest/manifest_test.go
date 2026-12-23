@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/sangehq/authama/src/internal/util/strictjson"
 )
 
 // loadJSON writes s to a temp manifest and loads it.
@@ -56,6 +58,20 @@ func TestLoadRealManifest(t *testing.T) {
 	}
 	if got := m.NonEmptyProfiles(); len(got) != 4 {
 		t.Errorf("NonEmptyProfiles = %v, want 4 (school excluded)", got)
+	}
+}
+
+// A manifest from a newer authama is refused, never read with a field missing,
+// and the error says what to do about it.
+func TestAFieldFromANewerAuthamaSaysToUpdate(t *testing.T) {
+	_, err := loadJSON(t, `{"profiles":{"p":{"keys":[{"name":"k","added_later":true}],"hosts":[]}}}`)
+	if err == nil {
+		t.Fatal("an unknown field was accepted")
+	}
+	for _, want := range []string{`"added_later"`, "newer authama", strictjson.UpdateURL} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not say %q", err, want)
+		}
 	}
 }
 

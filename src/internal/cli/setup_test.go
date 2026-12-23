@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
+	"github.com/sangehq/authama/src/internal/version"
 )
 
 func TestSetupExportImportDocument(t *testing.T) {
@@ -21,6 +22,9 @@ func TestSetupExportImportDocument(t *testing.T) {
 	// The host's key counts, though the profile declares none by name.
 	if !strings.Contains(out, "1 profile(s); 1 key(s), listed by name only (no key files)") {
 		t.Fatalf("export:\n%s", out)
+	}
+	if !strings.Contains(out, "update authama there to "+version.Version+" or newer") {
+		t.Errorf("the export does not say what the other machine needs:\n%s", out)
 	}
 	if fi, err := os.Stat(doc); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("document: %v %v", err, fi)
@@ -91,7 +95,7 @@ func TestSetupEncryptedExportCarriesKeysAndTokens(t *testing.T) {
 	}
 	age := filepath.Join(dir, "setup.age")
 	out := run(t, "setup", "export", "--encrypt", "--out", age, "--passphrase-file", passFile)
-	if !strings.Contains(out, "wrote "+age) {
+	if !strings.Contains(out, "wrote "+age) || !strings.Contains(out, "update authama there to "+version.Version+" or newer") {
 		t.Fatalf("export:\n%s", out)
 	}
 	raw, _ := os.ReadFile(age)
