@@ -58,31 +58,37 @@ func TestEveryWorkflowDownloadRetries(t *testing.T) {
 }
 
 // The same holds for the shell installer, run by users and by CI's installer
-// job: every request it makes retries a transient answer, through the one
-// CURL_RETRY array it defines.
+// job: every request goes through its get function, the one place that retries
+// a transient answer. It never uses curl's own --retry, which hides failures
+// on the curl macOS ships; TestTheInstallerKnowsWhenADownloadFailed runs it.
 func TestEveryInstallerDownloadRetries(t *testing.T) {
-	path := filepath.Join(repoRoot(t), "scripts", "install.sh")
-	b, err := os.ReadFile(path) //nolint:gosec // the repository's own installer
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), "scripts", "install.sh")) //nolint:gosec // the repository's own installer
 	if err != nil {
 		t.Fatal(err)
 	}
 	curl := regexp.MustCompile(`(^|[\s|;&($])curl\s+-`)
-	calls := 0
+	get := regexp.MustCompile(`(^|if\s+)get\s+"`)
+	curls, gets := 0, 0
 	for i, line := range strings.Split(string(b), "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "#") || !curl.MatchString(line) {
+		if strings.HasPrefix(line, "#") {
 			continue
 		}
-		calls++
-		if !strings.Contains(line, `"${CURL_RETRY[@]}"`) {
-			t.Errorf("install.sh:%d: a request without \"${CURL_RETRY[@]}\":\n  %s", i+1, line)
+		if curl.MatchString(line) {
+			curls++
+		}
+		if get.MatchString(line) {
+			gets++
+		}
+		if strings.Contains(line, "--retry") {
+			t.Errorf("install.sh:%d uses curl's --retry, which reports success for a failed download on macOS:\n  %s", i+1, line)
 		}
 	}
-	if calls < 4 {
-		t.Fatalf("found %d curl requests in install.sh, want at least 4 (version lookup, its fallback, checksums, binary); the scan is not matching them", calls)
+	if curls != 1 {
+		t.Errorf("install.sh runs curl in %d places, want 1: the get function", curls)
 	}
-	if !strings.Contains(string(b), "CURL_RETRY=(--retry ") {
-		t.Error("install.sh no longer defines CURL_RETRY with --retry")
+	if gets != 5 {
+		t.Errorf("found %d requests through get in install.sh, want 5 (version lookup, its two fallbacks, checksums, binary)", gets)
 	}
 }
 

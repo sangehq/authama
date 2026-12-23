@@ -72,6 +72,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`install.sh` knows when a download failed on a current Mac.** The curl macOS ships (8.14.1) reports success
+  for a missing file, a refused connection and a download cut short when it is given `--retry`, which the
+  installer relied on. It still installed nothing unverified, but a release without `checksums.txt` got the
+  wrong message and `AUTHAMA_INSTALL_NO_VERIFY=1` could not get past it. The installer now does its own
+  retries and checks every download. It also puts its temporary files in `TMPDIR` when that is set.
 - **`doctor --fix --dry-run` lists the token files it would make owner-only.** It said there was nothing to
   do while `--fix` went on to change them.
 - **The web UI's "Make it owner-only" button changes the token file.** It ran `doctor --fix` without the token
