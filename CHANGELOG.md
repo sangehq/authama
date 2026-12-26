@@ -76,6 +76,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A key authama cannot look at is no longer called missing.** When `~/.ssh` could not be read (its mode, or a
+  sandbox that hides it), `doctor`, `ssh key list`, `ssh show` and the web UI said every key was missing, and
+  `doctor` advised `ssh reconcile`, which mints replacements. They now say `unreadable` with the reason, and
+  `doctor` fails until it can look. `ssh reconcile` refuses to mint a key it cannot look for. In `--json`,
+  `dangling_keys[].state` and `reserved_keys[].state` can be `unreadable`.
 - **On Windows, restricting a folder no longer locks you out of the files in it.** When other accounts
   could reach the config home, a state folder or `~/.ssh`, authama dropped the folder's inherited
   permissions without passing its own grant on, so the files that had inherited theirs were left with

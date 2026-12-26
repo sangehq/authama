@@ -191,6 +191,10 @@ func showKey(out io.Writer, keys *keysvc.Service, ref manifest.KeyRef, indent st
 			line("    private key in 1Password, vault %s (never on disk)", d.Vault)
 			continue
 		}
+		if d.Unreadable != "" {
+			line("    %s  (cannot be read)", f.path)
+			continue
+		}
 		if !f.onDisk {
 			line("    %s  (absent)", f.path)
 			continue

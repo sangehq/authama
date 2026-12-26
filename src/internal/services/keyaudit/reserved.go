@@ -11,6 +11,7 @@ import (
 
 	"github.com/sangehq/authama/src/internal/core/manifest"
 	"github.com/sangehq/authama/src/internal/services/keysvc"
+	"github.com/sangehq/authama/src/internal/util/fs"
 )
 
 // The states a reserved key can be in. Only ReservedKept is the expected one;
@@ -20,6 +21,8 @@ const (
 	ReservedMissing = "missing"
 	ReservedChanged = "changed"
 	ReservedAdopted = "adopted"
+	// ReservedUnreadable: ~/.ssh would not say whether the file is there.
+	ReservedUnreadable = "unreadable"
 )
 
 // Reserved is one key kept on purpose: reserved in the manifest
@@ -143,6 +146,9 @@ func (s *Service) reservedLoose() []Reserved {
 		_, privErr := os.Lstat(filepath.Join(s.sshDir, name))
 		fp, fpErr := PublicFingerprint(s.sshDir, name)
 		switch {
+		case fs.LookError(filepath.Join(s.sshDir, name)) != nil:
+			e.State, e.Detail = ReservedUnreadable, "cannot tell whether ~/.ssh/"+name+" is there: "+privErr.Error()
+			e.Fix = "let authama read ~/.ssh, then run doctor again"
 		case privErr != nil && fpErr != nil:
 			e.State, e.Detail, e.Fix = ReservedMissing, "~/.ssh/"+name+" is gone", unreserve
 		case loose[name].CopyOf != "":

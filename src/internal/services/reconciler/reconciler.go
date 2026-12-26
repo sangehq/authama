@@ -462,6 +462,13 @@ func (r *Reconciler) planMint(selector string) (toMint, existing []plannedKey, e
 			existing = append(existing, pk)
 			continue
 		}
+		onDisk := priv
+		if r.m.Profiles[ref.Profile].InOnePassword() {
+			onDisk += ".pub"
+		}
+		if err := fs.LookError(onDisk); err != nil {
+			return nil, nil, fmt.Errorf("cannot tell whether key %s exists - refusing to mint a replacement: %w", ref, err)
+		}
 		if elsewhere := r.misplaced(ref, priv); elsewhere != "" {
 			return nil, nil, fmt.Errorf("key %s is not at %s but at %s - refusing to mint a "+
 				"replacement for a key that still exists; move it back, or set profile %q's "+

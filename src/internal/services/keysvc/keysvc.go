@@ -14,6 +14,7 @@
 package keysvc
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"sort"
@@ -22,6 +23,7 @@ import (
 	"github.com/sangehq/authama/src/internal/core/manifest"
 	"github.com/sangehq/authama/src/internal/services/keystore"
 	"github.com/sangehq/authama/src/internal/services/query"
+	"github.com/sangehq/authama/src/internal/util/fs"
 )
 
 // Row is one key: what the manifest declares, what the inventory recorded, and
@@ -36,13 +38,16 @@ type Row struct {
 	PublicPath      string
 	PrivateOnDisk   bool
 	PublicOnDisk    bool
-	PrivateMode     os.FileMode // zero when the file is absent
-	PublicMode      os.FileMode
-	Recorded        bool // an inventory record covers this key
-	Fingerprint     string
-	Created         string
-	ExpiresOn       string
-	Hosts           []string // aliases wiring this key, in manifest order
+	// Unreadable is why the key's files could not be looked at, "" when they
+	// could. PrivateOnDisk and PublicOnDisk say nothing while it is set.
+	Unreadable  string
+	PrivateMode os.FileMode // zero when the file is absent
+	PublicMode  os.FileMode
+	Recorded    bool // an inventory record covers this key
+	Fingerprint string
+	Created     string
+	ExpiresOn   string
+	Hosts       []string // aliases wiring this key, in manifest order
 	// Tool is the tool a tool key is for (git, docker, …), "" for a host key.
 	// A tool reads the key itself, so no host wiring it is expected.
 	Tool string
@@ -184,6 +189,9 @@ func (s *Service) row(ref manifest.KeyRef) (Row, error) {
 		PublicMode:      pubMode,
 		Hosts:           aliases,
 		Status:          query.NoKey,
+	}
+	if err := cmp.Or(fs.LookError(priv), fs.LookError(priv+".pub")); err != nil {
+		row.Unreadable = err.Error()
 	}
 	if s.m.Profiles[ref.Profile].InOnePassword() {
 		row.Vault = s.m.Profiles[ref.Profile].OPVault
