@@ -120,6 +120,8 @@ export class Ui {
   //  - one at a time;
   //  - hidden on any click, Escape or scroll, and when a dropdown, slide-in
   //    panel or dialog opens; never shown while a dropdown is open;
+  //  - a scroll or resize during the half second starts it again, because the
+  //    pointer may already rest on the control and no new hover would come;
   //  - hidden the moment the pointer leaves its control or the window, the
   //    window loses focus or the tab is hidden; keyboard focus shows one only
   //    when it came from the keyboard (:focus-visible), so a clicked control
@@ -133,6 +135,8 @@ export class Ui {
   static #tip = null;
   /** @type {number | undefined} */
   static #timer = undefined;
+  /** The control whose half second is running. @type {Element | null} */
+  static #pending = null;
   /** @type {number | undefined} */
   static #watch = undefined;
   static #started = false;
@@ -179,6 +183,14 @@ export class Ui {
     if (window.matchMedia?.("(hover: none)").matches) {
       return;
     }
+    const wait = (/** @type {Element} */ el) => {
+      Ui.#pending = el;
+      Ui.#timer = window.setTimeout(() => {
+        if (el.matches(":hover") || el.matches(":focus-visible")) {
+          Ui.#show(el);
+        }
+      }, 500);
+    };
     const begin = (/** @type {Event} */ e) => {
       const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
       if (!el || el === Ui.#tip?.el || !Ui.tipAllowed(el)) {
@@ -189,7 +201,7 @@ export class Ui {
         return;
       }
       Ui.hideTooltip();
-      Ui.#timer = window.setTimeout(() => Ui.#show(el), 500);
+      wait(el);
     };
     const end = (/** @type {Event} */ e) => {
       const el = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
@@ -203,13 +215,20 @@ export class Ui {
     document.addEventListener("mouseout", end);
     document.addEventListener("focusout", end);
     const hide = () => Ui.hideTooltip();
+    const moved = () => {
+      const el = Ui.#pending;
+      Ui.hideTooltip();
+      if (el) {
+        wait(el);
+      }
+    };
     document.addEventListener("click", hide, true);
-    document.addEventListener("scroll", hide, { capture: true, passive: true });
+    document.addEventListener("scroll", moved, { capture: true, passive: true });
     document.addEventListener("pointerdown", hide, true);
     document.documentElement.addEventListener("mouseleave", hide);
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("blur", hide);
-    window.addEventListener("resize", hide, { passive: true });
+    window.addEventListener("resize", moved, { passive: true });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         hide();
@@ -332,6 +351,7 @@ export class Ui {
   /** Hides (and so disposes) the tooltip that is showing, and any about to. */
   static hideTooltip() {
     window.clearTimeout(Ui.#timer);
+    Ui.#pending = null;
     window.clearInterval(Ui.#watch);
     const t = Ui.#tip;
     if (!t) {

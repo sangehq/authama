@@ -81,6 +81,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `doctor` advised `ssh reconcile`, which mints replacements. They now say `unreadable` with the reason, and
   `doctor` fails until it can look. `ssh reconcile` refuses to mint a key it cannot look for. In `--json`,
   `dangling_keys[].state` and `reserved_keys[].state` can be `unreadable`.
+- **Web UI: an icon's tooltip is no longer lost to a scroll or resize.** One that came during the half second
+  before the tooltip shows cancelled it, and with the pointer already resting on the icon it never came back.
 - **On Windows, restricting a folder no longer locks you out of the files in it.** When other accounts
   could reach the config home, a state folder or `~/.ssh`, authama dropped the folder's inherited
   permissions without passing its own grant on, so the files that had inherited theirs were left with

@@ -10,7 +10,10 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  timeout: 60_000,
+  // Hang detectors, not speed limits: on a loaded machine a page can go seconds
+  // without running a timer. A passing check never waits for them.
+  timeout: 180_000,
+  expect: { timeout: 20_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     // Set by the global setup, which runs before the config's `use` is read by a worker.

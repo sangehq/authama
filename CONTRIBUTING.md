@@ -100,6 +100,8 @@ lock file is kept: `npm install --no-package-lock` writes none, and
 `e2e/web/.gitignore` refuses one. CI runs it on Linux only, in the `web-e2e` job.
 Binding a local port is the one thing it cannot do without, so a sandbox that
 refuses one can run only the typecheck (`cd e2e/web && npx tsc --noEmit`).
+The time limits in `playwright.config.ts` (20 s a check, 3 minutes a test) catch a hang, not a slow
+machine, and there are no retries: a test that fails once needs its cause found.
 Pass Playwright flags through `E2E_WEB_ARGS`, e.g.
 `make e2e-web E2E_WEB_ARGS='--grep doctor --headed'`, and set
 `AUTHAMA_E2E_KEEP=1` to keep the sandbox home for a look afterwards.
