@@ -10,7 +10,11 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  timeout: 60_000,
+  // Hang detectors, not speed limits. A Mac short of memory pauses the browser
+  // for up to 41 s at a time (measured 2026-12-26, in Chromium 156 and 161
+  // alike) and it then carries on. A passing check never waits for these.
+  timeout: 240_000,
+  expect: { timeout: 60_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     // Set by the global setup, which runs before the config's `use` is read by a worker.

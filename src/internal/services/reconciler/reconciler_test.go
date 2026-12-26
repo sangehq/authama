@@ -500,6 +500,23 @@ func TestReconcileTightensTheConfigHomeToo(t *testing.T) {
 	}
 }
 
+// A folder reconcile cannot read may well hold the key, so it plans nothing.
+func TestReconcileRefusesToMintWhenItCannotLook(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this process cannot read")
+	}
+	m := loadManifest(t)
+	ssh := t.TempDir()
+	if err := os.Chmod(ssh, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(ssh, 0o700) }) //nolint:gosec // a directory needs its x bit
+	r := New(paths.Paths{SSHDir: ssh, ConfigDir: t.TempDir()}, m, inventory.New(), false)
+	if _, err := r.Reconcile(true, ""); err == nil || !strings.Contains(err.Error(), "refusing to mint") {
+		t.Fatalf("err = %v, want a refusal to mint", err)
+	}
+}
+
 // Moving a profile into a category by hand, before the manifest says so, leaves
 // the key one directory deeper than reconcile looks. Minting there would create
 // a second key for the same identity while the deployed one stays live.

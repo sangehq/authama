@@ -120,6 +120,26 @@ test('a tooltip opens where there is room, clear of its control and inside the w
   await check(page.getByRole('button', { name: 'Copy the fingerprint' }));
 });
 
+// The browser reports a scroll or resize after the pointer has come to rest, and
+// no new hover follows, so the wait has to start again rather than be dropped.
+for (const ev of ['scroll', 'resize']) {
+  test(`a ${ev} while a tooltip is on its way delays it, and does not lose it`, async ({ page }) => {
+    await page.goto('/keys/work/work_hpc-ed25519');
+    const copy = page.getByRole('button', { name: 'Copy the fingerprint' });
+    const tip = page.getByRole('tooltip');
+    await copy.hover();
+    await expect(tip).toBeVisible();
+    await page.evaluate(() => document.dispatchEvent(new Event('pointerdown')));
+    await expect(tip).toHaveCount(0);
+    // In one step, so nothing can run between the hover and the event.
+    await copy.evaluate((el, name) => {
+      el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      (name === 'scroll' ? document : window).dispatchEvent(new Event(name));
+    }, ev);
+    await expect(tip).toHaveText('Copy the fingerprint');
+  });
+}
+
 // A tooltip never outlives the reason for it: the pointer leaving, the control
 // leaving the page, or a click (which focuses without explaining).
 test('a tooltip goes when the pointer leaves, when its control is removed, and a click shows none', async ({ page }) => {

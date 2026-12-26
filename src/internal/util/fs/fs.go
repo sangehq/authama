@@ -5,6 +5,8 @@
 package fs
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -13,6 +15,17 @@ import (
 func Exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// LookError is why path cannot be looked at, or nil when it is there or is known
+// not to exist. A folder this process may not read is not an empty one, so a
+// caller about to call a file missing asks this first.
+func LookError(path string) error {
+	_, err := os.Lstat(path)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // EnsureDir creates path (and parents) and forces mode (MkdirAll is umask-masked,

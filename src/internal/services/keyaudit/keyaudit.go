@@ -1,6 +1,6 @@
 // Package keyaudit is the one definition of what "dangling" means for a key.
 //
-// A key can go wrong in seven ways, and each one used to be either undetected or
+// A key can go wrong in eight ways, and each one used to be either undetected or
 // detected differently by whoever happened to look. doctor called a tree clean
 // while listing orphans; a key file with no .pub - the most dangling artifact
 // possible - was skipped by the orphan check precisely because it had no .pub;
@@ -27,7 +27,7 @@ import (
 	"github.com/sangehq/authama/src/internal/services/keysvc"
 )
 
-// The seven states a key can dangle in.
+// The eight states a key can dangle in.
 const (
 	// Untracked: a key file under profiles/ that no manifest profile owns. The
 	// tool made it and then lost track of it, or someone put it there.
@@ -35,6 +35,10 @@ const (
 	// Unwired: owned by a profile, referenced by no host, so it is never
 	// rendered as an IdentityFile and never actually used by ssh.
 	Unwired = "unwired"
+	// Unreadable: the manifest references it and the filesystem would not say
+	// whether it is there (no permission, a sandbox). It is never called
+	// missing, because the fix for a missing key mints a replacement.
+	Unreadable = "unreadable"
 	// Missing: the manifest references it, the filesystem does not have it.
 	Missing = "missing"
 	// HalfPair: a private key with no .pub, or a .pub with no private key.
@@ -56,16 +60,17 @@ const (
 const NoteReserved = "reserved"
 
 // states in report order: the ones that break something first.
-var order = []string{Untracked, Unwired, HalfPair, Missing, Unrecorded, StaleInventory, Loose}
+var order = []string{Unreadable, Untracked, Unwired, HalfPair, Missing, Unrecorded, StaleInventory, Loose}
 
 // blocking states make a tree not-OK rather than merely worth mentioning.
 //
 // Missing is deliberately not one of them: it is the normal state of a key
 // between `host add` and the reconcile that mints it, so failing on it would
-// make doctor red during ordinary work. The three that do block are all states
-// where a key exists but nothing will ever use it, or exists only halfway - none
-// of which resolve by carrying on.
-var blocking = map[string]bool{Untracked: true, Unwired: true, HalfPair: true}
+// make doctor red during ordinary work. Three that do block are states
+// where a key exists but nothing will ever use it, or exists only halfway; the
+// fourth, Unreadable, is a check that could not be made. None of them resolves by
+// carrying on.
+var blocking = map[string]bool{Unreadable: true, Untracked: true, Unwired: true, HalfPair: true}
 
 // Blocking reports whether a state makes the audit fail rather than warn.
 func Blocking(state string) bool { return blocking[state] }
@@ -168,6 +173,8 @@ func (r Report) Lines() []string {
 func Notes(row keysvc.Row) []string {
 	var out []string
 	switch {
+	case row.Unreadable != "":
+		out = append(out, Unreadable)
 	case row.InOnePassword():
 		// Only the public half lives on disk; the private one is in 1Password,
 		// so its absence is the expected state, not half a pair.
@@ -179,7 +186,7 @@ func Notes(row keysvc.Row) []string {
 	case !row.PrivateOnDisk || !row.PublicOnDisk:
 		out = append(out, HalfPair)
 	}
-	if (row.PrivateOnDisk || (row.InOnePassword() && row.PublicOnDisk)) && !row.Recorded {
+	if row.Unreadable == "" && (row.PrivateOnDisk || (row.InOnePassword() && row.PublicOnDisk)) && !row.Recorded {
 		out = append(out, Unrecorded)
 	}
 	// A tool key (git signing, a docker tunnel) is read by its tool, never
@@ -261,6 +268,9 @@ func (s *Service) Audit(strict bool) (Report, error) {
 func (s *Service) manifestKeyFinding(row keysvc.Row, state string) Finding {
 	f := Finding{State: state, Subject: row.Ref.String()}
 	switch state {
+	case Unreadable:
+		f.Detail = "cannot tell whether it is on disk: " + row.Unreadable
+		f.Fix = "let authama read ~/.ssh (check its owner and mode, or run it outside the sandbox), then run doctor again"
 	case Missing:
 		f.Detail = "the manifest references it; neither half is on disk"
 		if row.InOnePassword() {
